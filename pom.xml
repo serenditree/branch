@@ -34,8 +34,7 @@
     <maven.required>3.9.0</maven.required>
     <maven.home>${settings.localRepository}</maven.home>
 
-    <version.quarkus>3.40.1.2</version.quarkus>
-    <version.maven.quarkus.plugin>3.40.1.2</version.maven.quarkus.plugin>
+    <quarkus.platform.version>4.0.1</quarkus.platform.version>
     <quarkus.package.output-directory>${serenditree.name}</quarkus.package.output-directory>
 
     <version.maven.antrun.plugin>3.2.0</version.maven.antrun.plugin>
@@ -53,21 +52,21 @@
     <version.maven.surefire.plugin>3.6.1</version.maven.surefire.plugin>
     <version.maven.jar.plugin>3.5.1</version.maven.jar.plugin>
 
-    <version.versions.maven.plugin>2.25.2</version.versions.maven.plugin>
+    <version.versions.maven.plugin>2.25.3</version.versions.maven.plugin>
     <versions.maven.plugin.rules>file:///${project.basedir}/versions.xml</versions.maven.plugin.rules>
 
-    <version.quarkus.opensearch>3.4.3</version.quarkus.opensearch>
+    <version.quarkus.opensearch>4.0.1</version.quarkus.opensearch>
     <version.apache.commons.io>2.22.0</version.apache.commons.io>
     <version.apache.commons.lang>3.22.0</version.apache.commons.lang>
     <version.bouncycastle>1.87</version.bouncycastle>
     <version.owasp>20261110.1</version.owasp>
 
-    <version.awaitility>4.3.0</version.awaitility>
+    <version.awaitility>4.4.0</version.awaitility>
     <version.bytebuddy>1.17.7</version.bytebuddy>
     <version.hamcrest>2.1</version.hamcrest>
     <version.jayway.jsonpath>3.0.0</version.jayway.jsonpath>
-    <version.mockito>5.24.0</version.mockito>
-    <version.rest-assured>6.3.0</version.rest-assured>
+    <version.mockito>5.25.0</version.mockito>
+    <version.rest-assured>7.0.0</version.rest-assured>
 
     <argLine/>
   </properties>
@@ -78,7 +77,7 @@
       <dependency>
         <groupId>io.quarkus.platform</groupId>
         <artifactId>quarkus-bom</artifactId>
-        <version>${version.quarkus}</version>
+        <version>${quarkus.platform.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -127,6 +126,11 @@
       <dependency>
         <groupId>io.rest-assured</groupId>
         <artifactId>rest-assured</artifactId>
+        <version>${version.rest-assured}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>json-path-gpath</artifactId>
         <version>${version.rest-assured}</version>
       </dependency>
       <dependency>
@@ -245,6 +249,11 @@
       <!-- <scope>test</scope> // also experimentally used in body inspection -->
     </dependency>
     <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>json-path-gpath</artifactId>
+      <!-- <scope>test</scope> // also experimentally used in body inspection -->
+    </dependency>
+    <dependency>
       <groupId>com.jayway.jsonpath</groupId>
       <artifactId>json-path-assert</artifactId>
       <scope>test</scope>
@@ -263,7 +272,7 @@
         <plugin>
           <groupId>io.quarkus.platform</groupId>
           <artifactId>quarkus-maven-plugin</artifactId>
-          <version>${version.maven.quarkus.plugin}</version>
+          <version>${quarkus.platform.version}</version>
           <extensions>true</extensions>
           <configuration>
             <workingDir>${project.build.directory}</workingDir>

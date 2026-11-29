@@ -21,6 +21,7 @@ quarkus:
     name: branch-seed
   datasource:
     db-kind: postgresql
+    db-version: 18
     username: ${serenditree.root.user.user}
     password: ${serenditree.root.user.password}
     jdbc:

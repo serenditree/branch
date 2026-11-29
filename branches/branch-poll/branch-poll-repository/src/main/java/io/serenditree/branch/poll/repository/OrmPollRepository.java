@@ -52,9 +52,9 @@ public class OrmPollRepository implements PollRepository {
      */
     @Override
     public FenceResponse vote(UUID pollId, Long optionId) {
-        int result = this.getEntityManager().createNamedQuery(Poll.VOTE)
+        int result = this.getEntityManager().createNamedStatement(Poll.VOTE)
             .setParameter(Poll.OPTION_REFERENCE, optionId)
-            .executeUpdate();
+            .execute();
 
         return result == 1 ? new FenceResponse(pollId) : new FenceResponse(null);
     }
@@ -68,9 +68,9 @@ public class OrmPollRepository implements PollRepository {
     @Override
     public Integer deleteBySeed(String seedId) {
 
-        return this.getEntityManager().createNamedQuery(Poll.DELETE_BY_SEED)
+        return this.getEntityManager().createNamedStatement(Poll.DELETE_BY_SEED)
             .setParameter(Poll.SEED_REFERENCE, seedId)
-            .executeUpdate();
+            .execute();
     }
 
     /**
@@ -82,8 +82,8 @@ public class OrmPollRepository implements PollRepository {
     @Override
     public Integer deleteByUser(Long userId) {
 
-        return this.getEntityManager().createNamedQuery(Poll.DELETE_BY_USER)
+        return this.getEntityManager().createNamedStatement(Poll.DELETE_BY_USER)
             .setParameter(Poll.USER_REFERENCE, userId)
-            .executeUpdate();
+            .execute();
     }
 }

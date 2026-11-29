@@ -82,9 +82,9 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     @Transactional
     public int deleteFenceRecordsByEntity(String entityId) {
         int deleted = this.getEntityManager()
-            .createNamedQuery(FenceRecord.DELETE_BY_ENTITY)
+            .createNamedStatement(FenceRecord.DELETE_BY_ENTITY)
             .setParameter(FenceRecord.ENTITY_REFERENCE, entityId)
-            .executeUpdate();
+            .execute();
         Log.debugv("Deleted {0} fence record(s) for entity {1}", deleted, entityId);
 
         return deleted;
@@ -100,9 +100,9 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     @Transactional
     public int deleteFenceRecordsByUser(String userId) {
         int deleted = this.getEntityManager()
-            .createNamedQuery(FenceRecord.DELETE_BY_USER)
+            .createNamedStatement(FenceRecord.DELETE_BY_USER)
             .setParameter(FenceRecord.USER_REFERENCE, userId)
-            .executeUpdate();
+            .execute();
         Log.debugv("Deleted {0} fence record(s) for user {1}", deleted, userId);
 
         return deleted;
@@ -117,9 +117,9 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     @Transactional
     public int deleteFenceRecordsByExpiration() {
         int deleted = this.getEntityManager()
-            .createNamedQuery(FenceRecord.DELETE_BY_EXPIRATION)
+            .createNamedStatement(FenceRecord.DELETE_BY_EXPIRATION)
             .setParameter(FenceRecord.EXPIRATION_REFERENCE, OakDate.now())
-            .executeUpdate();
+            .execute();
         Log.infov("Deleted {0} expired fence record(s)", deleted);
 
         return deleted;

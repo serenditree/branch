@@ -24,21 +24,21 @@ import java.util.UUID;
             "WHERE p.seedId = :" + Poll.SEED_REFERENCE,
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
 )
-@NamedQuery(
+@NamedStatement(
     name = Poll.VOTE,
-    query = "UPDATE PollOption p " +
-            "SET p.votes = p.votes + 1 " +
-            "WHERE p.id = :" + Poll.OPTION_REFERENCE
+    statement = "UPDATE PollOption p " +
+                "SET p.votes = p.votes + 1 " +
+                "WHERE p.id = :" + Poll.OPTION_REFERENCE
 )
-@NamedQuery(
+@NamedStatement(
     name = Poll.DELETE_BY_SEED,
-    query = "DELETE FROM Poll " +
-            "WHERE seedId = :" + Poll.SEED_REFERENCE
+    statement = "DELETE FROM Poll " +
+                "WHERE seedId = :" + Poll.SEED_REFERENCE
 )
-@NamedQuery(
+@NamedStatement(
     name = Poll.DELETE_BY_USER,
-    query = "DELETE FROM Poll " +
-            "WHERE userId = :" + Poll.USER_REFERENCE
+    statement = "DELETE FROM Poll " +
+                "WHERE userId = :" + Poll.USER_REFERENCE
 )
 public class Poll extends AbstractTimestampedFenceEntity<UUID> implements FenceEntity<UUID> {
 

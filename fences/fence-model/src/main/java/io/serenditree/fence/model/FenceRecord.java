@@ -38,20 +38,20 @@ import java.util.Objects;
             "WHERE r." + FenceRecord.ENTITY_REFERENCE + " = :" + FenceRecord.ENTITY_REFERENCE,
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
 )
-@NamedQuery(
+@NamedStatement(
     name = FenceRecord.DELETE_BY_ENTITY,
-    query = "DELETE FROM FenceRecord " +
-            "WHERE " + FenceRecord.ENTITY_REFERENCE + " = :" + FenceRecord.ENTITY_REFERENCE
+    statement = "DELETE FROM FenceRecord " +
+                "WHERE " + FenceRecord.ENTITY_REFERENCE + " = :" + FenceRecord.ENTITY_REFERENCE
 )
-@NamedQuery(
+@NamedStatement(
     name = FenceRecord.DELETE_BY_USER,
-    query = "DELETE FROM FenceRecord " +
-            "WHERE " + FenceRecord.USER_REFERENCE + " = :" + FenceRecord.USER_REFERENCE
+    statement = "DELETE FROM FenceRecord " +
+                "WHERE " + FenceRecord.USER_REFERENCE + " = :" + FenceRecord.USER_REFERENCE
 )
-@NamedQuery(
+@NamedStatement(
     name = FenceRecord.DELETE_BY_EXPIRATION,
-    query = "DELETE FROM FenceRecord " +
-            "WHERE " + FenceRecord.EXPIRATION_REFERENCE + " < :" + FenceRecord.EXPIRATION_REFERENCE
+    statement = "DELETE FROM FenceRecord " +
+                "WHERE " + FenceRecord.EXPIRATION_REFERENCE + " < :" + FenceRecord.EXPIRATION_REFERENCE
 )
 public class FenceRecord extends AbstractEntity {
 

@@ -53,8 +53,8 @@ public class OrmUserRepository implements UserRepository {
 
     @Override
     public boolean deleteById(Long id) {
-        return this.getEntityManager().createNamedQuery(User.DELETE_BY_ID)
+        return this.getEntityManager().createNamedStatement(User.DELETE_BY_ID)
                    .setParameter(User.ID_REFERENCE, id)
-                   .executeUpdate() > 0;
+                   .execute() > 0;
     }
 }

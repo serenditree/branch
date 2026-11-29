@@ -45,10 +45,10 @@ import java.util.Set;
             "WHERE lower(u.username) LIKE :" + User.SUBSTRING_REFERENCE,
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
 )
-@NamedQuery(
+@NamedStatement(
     name = User.DELETE_BY_ID,
-    query = "DELETE FROM User " +
-            "WHERE " + User.ID_REFERENCE + " = :" + User.ID_REFERENCE
+    statement = "DELETE FROM User " +
+                "WHERE " + User.ID_REFERENCE + " = :" + User.ID_REFERENCE
 )
 public class User extends AbstractTimestampedFenceEntity<Long> implements FenceUser<Role>, FenceEntity<Long> {
 

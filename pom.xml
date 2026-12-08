@@ -43,7 +43,7 @@
     <version.maven.dependency.plugin>3.11.0</version.maven.dependency.plugin>
     <version.maven.deploy.plugin>3.2.0</version.maven.deploy.plugin>
     <version.maven.enforcer.plugin>3.7.0</version.maven.enforcer.plugin>
-    <version.maven.exec.plugin>3.7.0</version.maven.exec.plugin>
+    <version.maven.exec.plugin>3.8.0</version.maven.exec.plugin>
     <version.maven.failsafe.plugin>3.6.1</version.maven.failsafe.plugin>
     <version.maven.install.plugin>3.2.0</version.maven.install.plugin>
     <version.maven.jandex.plugin>3.6.1</version.maven.jandex.plugin>
@@ -52,7 +52,7 @@
     <version.maven.surefire.plugin>3.6.1</version.maven.surefire.plugin>
     <version.maven.jar.plugin>3.5.1</version.maven.jar.plugin>
 
-    <version.versions.maven.plugin>2.25.3</version.versions.maven.plugin>
+    <version.versions.maven.plugin>2.26.0</version.versions.maven.plugin>
     <versions.maven.plugin.rules>file:///${project.basedir}/versions.xml</versions.maven.plugin.rules>
 
     <version.quarkus.opensearch>4.0.1</version.quarkus.opensearch>

@@ -4,7 +4,6 @@ import io.quarkus.logging.Log;
 import io.serenditree.fence.annotation.FenceContext;
 import io.serenditree.fence.annotation.Fenced;
 import io.serenditree.fence.annotation.Open;
-import io.serenditree.fence.authentication.service.api.TokenService;
 import io.serenditree.fence.model.FenceHeaders;
 import io.serenditree.fence.model.FenceResponse;
 import io.serenditree.fence.model.api.FencePrincipal;
@@ -18,7 +17,6 @@ import jakarta.ws.rs.core.*;
 import org.apache.commons.lang3.tuple.Pair;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.net.URI;
 import java.util.Collection;
 import java.util.function.Predicate;
 
@@ -37,10 +35,6 @@ public abstract class AbstractFenceEndpoint {
     String stage;
 
     @Inject
-    @ConfigProperty(name = "quarkus.http.port")
-    String port;
-
-    @Inject
     @ConfigProperty(name = "quarkus.swagger-ui.always-include")
     boolean swagger;
 
@@ -55,7 +49,6 @@ public abstract class AbstractFenceEndpoint {
     UriInfo uriInfo;
 
     private CacheControl cacheControl;
-    private TokenService tokenService;
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // API
@@ -223,30 +216,6 @@ public abstract class AbstractFenceEndpoint {
         return this.buildResponse(result, predicate, Response.Status.OK, error);
     }
 
-    /**
-     * Builds a redirect {@link Response} with encoded/encrypted OIDC claims for the UI.
-     *
-     * @param id        ID of the verified user.
-     * @param subject   OIDC subject of the verified user.
-     * @param apiPrefix API prefix to remove to get the host.
-     * @return {@link Response} for UI-redirect.
-     */
-    protected Response buildFenceVerificationRedirect(final Long id, final String subject, final String apiPrefix) {
-        String redirect = this.uriInfo
-            .getBaseUriBuilder()
-            .path("user")
-            .path("settings")
-            .queryParam("oidc", this.tokenService.buildVerificationToken(id, subject))
-            .build()
-            .toString()
-            .replace(apiPrefix, "")
-            .replace(this.port, "8080");
-
-        return Response
-            .seeOther(URI.create(redirect))
-            .build();
-    }
-
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // SECURITY
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -267,8 +236,17 @@ public abstract class AbstractFenceEndpoint {
      * @return {@link Response} with security headers.
      */
     protected Response buildFenceResponse(Response.Status status) {
-        FencePrincipal principal = this.getPrincipal();
+        return this.buildFenceResponse(this.getPrincipal(), status);
+    }
 
+    /**
+     * Builds a {@link Response} with security headers from a {@link FencePrincipal}, e.g. after a verification.
+     *
+     * @param principal Principal with a new token.
+     * @param status    HTTP status of the response.
+     * @return {@link Response} with security headers.
+     */
+    protected Response buildFenceResponse(FencePrincipal principal, Response.Status status) {
         return Response
             .status(status)
             .header(HttpHeaders.AUTHORIZATION, principal.getToken())
@@ -374,10 +352,5 @@ public abstract class AbstractFenceEndpoint {
         }
 
         this.cacheControl = cacheControl;
-    }
-
-    @Inject
-    void setTokenService(TokenService tokenService) {
-        this.tokenService = tokenService;
     }
 }

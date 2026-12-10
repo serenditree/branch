@@ -131,12 +131,6 @@ public class FenceFilter implements ContainerRequestFilter {
                 Log.debugv("Authenticated user: {0}", authenticatedUser);
                 Log.debug("Authorization initiated...");
                 this.applyAuthorization(containerRequestContext, authenticatedUser);
-                if (this.resourceInfo.getResourceMethod().isAnnotationPresent(Verify.class)) {
-                    // VERIFY
-                    Log.debug("Verification initiated...");
-                    authenticatedUser = this.verify(containerRequestContext, authenticatedUser);
-                    Log.debugv("Verified user: {0}", authenticatedUser);
-                }
                 this.authenticationEvent
                     .get()
                     .fire(new io.serenditree.fence.model.FenceContext(authenticatedUser, true));
@@ -304,38 +298,6 @@ public class FenceFilter implements ContainerRequestFilter {
         }
     }
 
-    private FencePrincipal verify(
-        final ContainerRequestContext containerRequestContext,
-        final FencePrincipal authenticatedUser
-    ) {
-        FencePrincipal verifiedUser = null;
-        FencePrincipal oidcUser = this.authenticationService.get().authenticate(
-            this.createOidcPrincipal(containerRequestContext)
-        );
-        try {
-            verifiedUser = this.authenticationService.get().verify(authenticatedUser, oidcUser);
-        } catch (PersistenceException e) {
-            if (Maple.toCausalChain(e).contains(SQLIntegrityConstraintViolationException.class)) {
-                final String message = "User " + authenticatedUser.getId() +
-                                       " is already verified or tried to use existing subject: " +
-                                       Maple.toRootCause(e).getMessage();
-                Log.warn(message);
-                this.abortWith(
-                    containerRequestContext,
-                    Response.Status.BAD_REQUEST,
-                    message
-                );
-            } else {
-                this.abortWith(
-                    containerRequestContext,
-                    Response.Status.INTERNAL_SERVER_ERROR,
-                    Maple.toRootCause(e).getMessage()
-                );
-            }
-        }
-        return verifiedUser;
-    }
-
     private FencePrincipal createPrincipal(final ContainerRequestContext containerRequestContext) {
         this.assertHeaders(containerRequestContext);
 
@@ -353,23 +315,6 @@ public class FenceFilter implements ContainerRequestFilter {
             containerRequestContext.getHeaderString(HttpHeaders.AUTHORIZATION),
             containerRequestContext.getHeaderString(FenceHeaders.EMAIL)
         );
-    }
-
-    private FencePrincipal createOidcPrincipal(final ContainerRequestContext containerRequestContext) {
-        this.assertHeaders(containerRequestContext);
-        FencePrincipal oidcPrincipal = null;
-        if (containerRequestContext.getHeaders().containsKey(FenceHeaders.VERIFICATION)) {
-            oidcPrincipal = new Principal();
-            oidcPrincipal.setToken(containerRequestContext.getHeaderString(FenceHeaders.VERIFICATION));
-        } else {
-            this.abortWith(
-                containerRequestContext,
-                Response.Status.BAD_REQUEST,
-                "Verification token is missing."
-            );
-        }
-
-        return oidcPrincipal;
     }
 
     private void assertHeaders(final ContainerRequestContext containerRequestContext) {

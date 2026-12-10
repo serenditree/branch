@@ -6,6 +6,4 @@ public interface TokenService {
     FencePrincipal authenticate(String token);
 
     String buildToken(FencePrincipal principal);
-
-    String buildVerificationToken(Long id, String subject);
 }

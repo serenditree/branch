@@ -14,11 +14,9 @@ import io.serenditree.root.rest.transfer.ApiResponse;
 import io.serenditree.root.util.maple.Maple;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import org.apache.commons.lang3.StringUtils;
 import org.jose4j.jwe.ContentEncryptionAlgorithmIdentifiers;
 import org.jose4j.jwe.JsonWebEncryption;
 import org.jose4j.jwe.KeyManagementAlgorithmIdentifiers;
@@ -31,17 +29,18 @@ import org.jose4j.jwt.consumer.InvalidJwtException;
 import org.jose4j.jwt.consumer.JwtConsumer;
 import org.jose4j.lang.JoseException;
 
-import java.util.List;
-
 /**
- * Builds and verifies JOSE tokens.
+ * Builds and verifies JOSE session tokens. Every token carries a type claim, and tokens of another or no type are
+ * rejected.
  */
 @Dependent
 public class JoseTokenService implements TokenService {
 
     public static final String JWT_ISSUER = "serenditree.io";
+    public static final String JWT_TYPE_KEY = "type";
     public static final String JWT_USERNAME_KEY = "username";
     public static final String JWT_ROLES_KEY = "roles";
+    public static final String JWT_TYPE_SESSION = "session";
 
     private static final String WWW_AUTHENTICATE = FenceContext.AUTHENTICATION_SCHEME + " realm=\"serenditree.io\"";
     private static final String JWE_CONTENT_TYPE = "JWT";
@@ -67,31 +66,37 @@ public class JoseTokenService implements TokenService {
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     /**
-     * Retrieves user information from a signed and encrypted token of a user that is already signed in.
+     * Retrieves user information from a signed and encrypted session token of a user that is already signed in.
+     * Tokens of another or no type are rejected.
      *
-     * @param token Signed and encrypted token.
+     * @param token Signed and encrypted session token.
      * @return {@link FencePrincipal} extracted from token. Verified user information.
      */
     @Override
-    public FencePrincipal authenticate(String token) {
+    public FencePrincipal authenticate(final String token) {
         FencePrincipal principal;
 
         try {
             // Retrieve user-claims/information
             JwtClaims jwtClaims = this.jwtConsumer.processToClaims(token);
-            Long id = Long.parseLong(jwtClaims.getSubject());
-            String username = jwtClaims.getStringClaimValue(JWT_USERNAME_KEY);
-            List<RoleType> roleTypes = Maple.mapList(
-                jwtClaims.getStringListClaimValue(JWT_ROLES_KEY),
-                RoleType::valueOf
-            );
+            String type = jwtClaims.getStringClaimValue(JWT_TYPE_KEY);
+            if (!type.equals(JWT_TYPE_SESSION)) {
+                String message = "Invalid token type: " + type;
+                Log.warn(message);
+                throw new NotAuthorizedException(message);
+            }
 
             // Create Principal
             principal = new Principal();
-            principal.setId(id);
-            principal.setUsername(username);
+            principal.setId(Long.parseLong(jwtClaims.getSubject()));
+            principal.setUsername(jwtClaims.getStringClaimValue(JWT_USERNAME_KEY));
             principal.setToken(token);
-            principal.setRoleTypes(roleTypes);
+            principal.setRoleTypes(
+                Maple.mapList(
+                    jwtClaims.getStringListClaimValue(JWT_ROLES_KEY),
+                    RoleType::valueOf
+                )
+            );
 
         } catch (InvalidJwtException e) {
             ApiResponse apiResponse = new ApiResponse("Invalid claims provided: " + e.getMessage());
@@ -120,17 +125,44 @@ public class JoseTokenService implements TokenService {
     }
 
     /**
-     * Builds a JOSE token for a Principal who has already been authenticated by {@link AuthenticationService} ie
-     * by username and password or oauth.
+     * Builds a JOSE session token for a Principal who has already been authenticated by {@link AuthenticationService}
+     * i.e. by username and password or oauth.
      *
      * @param principal Encapsulated ID information.
      * @return Signed and encrypted JWT.
      */
     @Override
-    public String buildToken(FencePrincipal principal) {
+    public String buildToken(final FencePrincipal principal) {
+        return this.serialize(this.buildJwtClaims(principal));
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // SUB: BUILD TOKEN
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    private JwtClaims buildJwtClaims(final FencePrincipal principal) {
+        JwtClaims jwtClaims = new JwtClaims();
+
+        jwtClaims.setIssuer(JWT_ISSUER);
+        jwtClaims.setExpirationTimeMinutesInTheFuture(JWT_EXPIRATION_TIME_MINUTES);
+        jwtClaims.setGeneratedJwtId();
+        jwtClaims.setIssuedAtToNow();
+        jwtClaims.setStringClaim(JWT_TYPE_KEY, JWT_TYPE_SESSION);
+        // Principal information
+        jwtClaims.setSubject(principal.getId().toString());
+        jwtClaims.setStringClaim(JWT_USERNAME_KEY, principal.getUsername());
+        jwtClaims.setStringListClaim(
+            JWT_ROLES_KEY,
+            Maple.mapList(principal.getRoleTypes(), RoleType::toString)
+        );
+
+        return jwtClaims;
+    }
+
+    private String serialize(JwtClaims jwtClaims) {
         String jwt;
         try {
-            jwt = this.buildJsonWebSignature(this.buildJwtClaims(principal)).getCompactSerialization();
+            jwt = this.buildJsonWebSignature(jwtClaims).getCompactSerialization();
         } catch (JoseException e) {
             String message = "Could not serialize JWT: " + e.getMessage();
             Log.warn(message);
@@ -147,50 +179,6 @@ public class JoseTokenService implements TokenService {
         }
 
         return jweSerialization;
-    }
-
-    /**
-     * Builds a token for the OIDC verification callback.
-     *
-     * @param id      ID of the target user.
-     * @param subject OIDC subject identifier.
-     * @return Signed and encrypted JWT.
-     */
-    @Override
-    public String buildVerificationToken(final Long id, final String subject) {
-        if (id == null || id < 1L || StringUtils.isBlank(subject)) {
-            throw new BadRequestException("Missing or invalid information for verification token.");
-        }
-        FencePrincipal fencePrincipal = new Principal();
-        // ID of target user.
-        fencePrincipal.setId(id);
-        // OIDC sub
-        fencePrincipal.setUsername(subject);
-        fencePrincipal.setRoleTypes(List.of(RoleType.USER, RoleType.HUMAN));
-
-        return this.buildToken(fencePrincipal);
-    }
-
-    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    // SUB: BUILD TOKEN
-    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    private JwtClaims buildJwtClaims(FencePrincipal principal) {
-        JwtClaims jwtClaims = new JwtClaims();
-
-        jwtClaims.setIssuer(JWT_ISSUER);
-        jwtClaims.setExpirationTimeMinutesInTheFuture(JWT_EXPIRATION_TIME_MINUTES);
-        jwtClaims.setGeneratedJwtId();
-        jwtClaims.setIssuedAtToNow();
-        // Principal information
-        jwtClaims.setSubject(principal.getId().toString());
-        jwtClaims.setStringClaim(JWT_USERNAME_KEY, principal.getUsername());
-        jwtClaims.setStringListClaim(
-            JWT_ROLES_KEY,
-            Maple.mapList(principal.getRoleTypes(), RoleType::toString)
-        );
-
-        return jwtClaims;
     }
 
     private JsonWebSignature buildJsonWebSignature(JwtClaims jwtClaims) {

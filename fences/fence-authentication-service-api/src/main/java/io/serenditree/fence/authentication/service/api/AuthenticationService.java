@@ -1,5 +1,6 @@
 package io.serenditree.fence.authentication.service.api;
 
+import io.serenditree.fence.model.Verification;
 import io.serenditree.fence.model.api.FencePrincipal;
 
 public interface AuthenticationService {
@@ -9,5 +10,5 @@ public interface AuthenticationService {
 
     FencePrincipal signIn(FencePrincipal principal);
 
-    FencePrincipal verify(FencePrincipal principal, FencePrincipal oidcPrincipal);
+    FencePrincipal verify(FencePrincipal principal, Verification verification);
 }

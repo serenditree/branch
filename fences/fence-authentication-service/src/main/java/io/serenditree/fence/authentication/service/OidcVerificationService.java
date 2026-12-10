@@ -11,7 +11,8 @@ public class OidcVerificationService implements VerificationService {
     @Override
     @Transactional(Transactional.TxType.MANDATORY)
     public void createFenceIdRecord(final String subject) {
-        this.persist(new FenceIdRecord(subject));
+        // Flushes to detect IDs that have already been used before the account is verified.
+        this.persistAndFlush(new FenceIdRecord(subject));
     }
 
     @Override

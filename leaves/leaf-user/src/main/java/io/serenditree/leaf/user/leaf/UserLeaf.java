@@ -1,12 +1,13 @@
 package io.serenditree.leaf.user.leaf;
 
-import io.quarkus.oidc.IdToken;
 import io.serenditree.branch.user.service.api.UserService;
 import io.serenditree.fence.AbstractFenceEndpoint;
 import io.serenditree.fence.annotation.*;
+import io.serenditree.fence.authentication.service.api.AuthenticationService;
+import io.serenditree.fence.authentication.service.api.OidcService;
+import io.serenditree.fence.model.Verification;
 import io.serenditree.fence.model.enums.FenceActionType;
 import io.serenditree.fence.model.enums.RoleType;
-import io.serenditree.leaf.user.config.UserRoot;
 import io.serenditree.root.log.annotation.Logged;
 import io.serenditree.root.rest.cache.CacheControlProducer;
 import io.serenditree.root.rest.cache.annotation.CacheControlConfig;
@@ -15,7 +16,6 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.Objects;
 
@@ -24,15 +24,19 @@ import java.util.Objects;
 @CacheControlConfig(maxAge = CacheControlProducer.DAY_IN_SECONDS)
 public class UserLeaf extends AbstractFenceEndpoint {
 
-    @Inject
-    @IdToken
-    JsonWebToken idToken;
-
     private final UserService userService;
+    private final AuthenticationService authenticationService;
+    private final OidcService oidcService;
 
     @Inject
-    public UserLeaf(UserService userService) {
+    public UserLeaf(
+        UserService userService,
+        AuthenticationService authenticationService,
+        OidcService oidcService
+    ) {
         this.userService = userService;
+        this.authenticationService = authenticationService;
+        this.oidcService = oidcService;
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -59,25 +63,29 @@ public class UserLeaf extends AbstractFenceEndpoint {
         return this.buildFenceResponse(Response.Status.OK);
     }
 
-    @PUT
-    @Path("verify")
+    @GET
+    @Path("verify/providers")
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(rolesAllowed = {RoleType.USER})
-    @Verify
-    public Response verify() {
+    public Response retrieveVerificationProviders() {
 
-        return this.buildFenceResponse(Response.Status.OK);
+        return this.buildResponse(
+            this.oidcService.retrieveProviders(),
+            Objects::nonNull,
+            Response.Status.INTERNAL_SERVER_ERROR
+        );
     }
 
-    @GET
-    @Path("verify/callback/{country}")
-    @Open
-    public Response verifyCallback(final @PathParam("country") String country, final @QueryParam("id") Long id) {
+    @PUT
+    @Path("verify")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Fenced(rolesAllowed = {RoleType.USER})
+    public Response verify(final Verification verification) {
 
-        return this.buildFenceVerificationRedirect(
-            id,
-            country + this.idToken.getSubject(),
-            UserRoot.class.getAnnotation(ApplicationPath.class).value()
+        return this.buildFenceResponse(
+            this.authenticationService.verify(this.getPrincipal(), verification),
+            Response.Status.OK
         );
     }
 

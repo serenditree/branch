@@ -35,11 +35,6 @@
     </dependency>
     <dependency>
       <groupId>io.serenditree</groupId>
-      <artifactId>fence-extras-oidc</artifactId>
-      <version>1.0.0</version>
-    </dependency>
-    <dependency>
-      <groupId>io.serenditree</groupId>
       <artifactId>root-log</artifactId>
       <version>1.0.0</version>
     </dependency>

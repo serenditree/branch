@@ -4,10 +4,6 @@ serenditree:
     pretty: false
     properties: false
   fence:
-    verification:
-      enabled: true
-      paths: /api/v1/user/verify/callback/*
-      scopes: profile,openid
     policies:
       enabled: false
     cleanup:
@@ -57,22 +53,6 @@ quarkus:
       otlp:
         traces:
           endpoint: ~
-  oidc:
-    at:
-      auth-server-url: ~
-      application-type: web-app
-      client-id: ~
-      credentials:
-        secret: ~
-      authentication:
-        scopes: ${serenditree.fence.verification.scopes}
-    auth-server-url: ${quarkus.oidc.at.auth-server-url}
-    application-type: ${quarkus.oidc.at.application-type}
-    client-id: ${quarkus.oidc.at.client-id}
-    credentials:
-      secret: ${quarkus.oidc.at.credentials.secret}
-    authentication:
-      scopes: ${quarkus.oidc.at.authentication.scopes}
   smallrye-openapi:
     path: /api/v1/user/openapi
   swagger-ui:
@@ -85,11 +65,6 @@ quarkus:
       proxy-address-forwarding: true
       allow-x-forwarded: true
       enable-forwarded-host: true
-    auth:
-      permission:
-        authenticated:
-          paths: ${serenditree.fence.verification.paths}
-          policy: authenticated
 mp:
   messaging:
     outgoing:

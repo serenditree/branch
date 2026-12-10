@@ -24,7 +24,6 @@ public class FenceHeaderFilter implements ContainerResponseFilter {
         FenceHeaders.ID,
         FenceHeaders.PASSWORD,
         FenceHeaders.USERNAME,
-        FenceHeaders.VERIFICATION,
         FenceHeaders.VERIFIED,
         HttpHeaders.ACCEPT,
         HttpHeaders.AUTHORIZATION,

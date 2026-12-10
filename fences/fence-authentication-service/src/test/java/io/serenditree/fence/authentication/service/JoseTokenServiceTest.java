@@ -71,6 +71,8 @@ class JoseTokenServiceTest {
     @Test
     @LogLevel(LogLevels.WARNING)
     void authenticateTest() throws Exception {
+        when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_TYPE_KEY))
+            .thenReturn(JoseTokenService.JWT_TYPE_SESSION);
         when(this.jwtClaims.getSubject())
             .thenReturn("1");
         when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_USERNAME_KEY))
@@ -99,6 +101,19 @@ class JoseTokenServiceTest {
         when(this.jwtConsumer.processToClaims(token))
             .thenThrow(new InvalidJwtException("Invalid token provided", Collections.emptyList(), null));
 
+        assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
+    }
+
+    @Test
+    @LogLevel(LogLevels.SEVERE)
+    void invalidTokenTypeTest() throws Exception {
+        String token = this.tokenService.buildToken(this.notAuthenticated);
+        when(this.jwtConsumer.processToClaims(token)).thenReturn(this.jwtClaims);
+        when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_TYPE_KEY)).thenReturn("verification", null);
+
+        // Token of another type.
+        assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
+        // Token without type.
         assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
     }
 }

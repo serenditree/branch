@@ -28,5 +28,12 @@
       <artifactId>branch-poll-service-client</artifactId>
       <version>1.0.0</version>
     </dependency>
+    <!-- TEST -->
+    <dependency>
+      <groupId>io.serenditree</groupId>
+      <artifactId>root-test</artifactId>
+      <version>1.0.0</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

@@ -11,11 +11,22 @@ import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 
+import java.net.SocketTimeoutException;
 import java.util.List;
 
 @Dependent
 @Traced
-@Retry(abortOn = OpenSearchException.class)
+/*
+ * No retry after a response timeout: OpenSearch may still be working on the request, so a retry only adds load, and an
+ * update such as water could be applied twice. The transport has already tried every node by then. Connection failures
+ * are still retried.
+ */
+@Retry(
+    abortOn = {
+        OpenSearchException.class,
+        SocketTimeoutException.class
+    }
+)
 public class OpenSearchSeedRepository extends OpenSearchAbstractSeedRepository<Seed> implements SeedRepository {
 
     @Override

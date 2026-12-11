@@ -3,6 +3,7 @@ package io.serenditree.branch.poll.model.entities;
 import io.serenditree.fence.model.AbstractTimestampedFenceEntity;
 import io.serenditree.fence.model.api.FenceEntity;
 import jakarta.persistence.*;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
@@ -28,7 +29,8 @@ import java.util.UUID;
     name = Poll.VOTE,
     statement = "UPDATE PollOption p " +
                 "SET p.votes = p.votes + 1 " +
-                "WHERE p.id = :" + Poll.OPTION_REFERENCE
+                "WHERE p.id = :" + Poll.OPTION_REFERENCE + " " +
+                "AND p.poll.id = :" + Poll.POLL_REFERENCE
 )
 @NamedStatement(
     name = Poll.DELETE_BY_SEED,
@@ -44,6 +46,7 @@ public class Poll extends AbstractTimestampedFenceEntity<UUID> implements FenceE
 
     public static final String USER_REFERENCE = "userId";
     public static final String SEED_REFERENCE = "seedId";
+    public static final String POLL_REFERENCE = "pollId";
     public static final String OPTION_REFERENCE = "optionId";
 
     public static final String RETRIEVE_BY_SEED = "Poll.retrieveBySeed";
@@ -73,7 +76,7 @@ public class Poll extends AbstractTimestampedFenceEntity<UUID> implements FenceE
         orphanRemoval = true
     )
     @NotNull
-    private List<PollOption> options;
+    private List<@Valid PollOption> options;
 
     /**
      * Empty constructor required by JPA.

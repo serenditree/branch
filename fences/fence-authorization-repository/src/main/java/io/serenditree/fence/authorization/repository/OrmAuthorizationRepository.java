@@ -6,11 +6,9 @@ import io.serenditree.fence.authorization.repository.api.AuthorizationRepository
 import io.serenditree.fence.model.FenceRecord;
 import io.serenditree.root.util.oak.OakDate;
 import jakarta.enterprise.context.Dependent;
-import jakarta.persistence.EntityExistsException;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.NoResultException;
-import jakarta.persistence.NonUniqueResultException;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.faulttolerance.Retry;
 
 import java.util.List;
@@ -21,10 +19,8 @@ import java.util.List;
 @Dependent
 @Retry(
     abortOn = {
-        EntityExistsException.class,
-        EntityNotFoundException.class,
-        NonUniqueResultException.class,
-        NoResultException.class
+        PersistenceException.class,
+        ValidationException.class
     }
 )
 public class OrmAuthorizationRepository implements AuthorizationRepository {
@@ -37,7 +33,7 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     @Override
     @Transactional
     public void createFenceRecord(FenceRecord fenceRecord) {
-        this.persist(fenceRecord);
+        this.persistAndFlush(fenceRecord);
     }
 
     /**

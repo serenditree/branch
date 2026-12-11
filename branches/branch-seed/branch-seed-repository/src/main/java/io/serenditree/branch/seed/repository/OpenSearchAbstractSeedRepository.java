@@ -10,6 +10,7 @@ import io.serenditree.branch.seed.repository.api.AbstractSeedRepository;
 import io.serenditree.fence.model.FenceResponse;
 import io.serenditree.root.data.geo.model.LngLatBounds;
 import io.serenditree.root.log.annotation.NotTraced;
+import io.serenditree.root.util.oak.OakQuery;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -28,6 +29,7 @@ import org.opensearch.client.opensearch.core.search.Hit;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 
 public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> implements AbstractSeedRepository<T> {
@@ -38,6 +40,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     private static final String RETENTION = "now-%dd".formatted(RETENTION_DAYS);
     private static final String TAGS_NGRAM = "%s.ngram".formatted(AbstractSeed.FIELD_TAGS);
     private static final String TAGS_UNIQUE_AGGREGATION = "unique_tags";
+    private static final int DELETE_BY_USER_ATTEMPTS = 3;
 
     private OpenSearchClient client;
 
@@ -156,7 +159,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
                     agg -> agg.terms(
                         terms -> terms
                             .field(AbstractSeed.FIELD_TAGS)
-                            .include(include -> include.regexp(".*" + ngram + ".*"))
+                            .include(include -> include.regexp(".*" + OakQuery.escapeRegexp(ngram) + ".*"))
                             .size(10)
                     )
                 )
@@ -208,21 +211,50 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
         return response.result() == Result.Deleted;
     }
 
+    /**
+     * Deletes all entities of a user. The query deletes what a search finds, and a document that was deleted or
+     * updated since then is a version conflict. By default, a conflict aborts the request with 409: this happens when
+     * a user deletes a seed and then the account. Conflicts are therefore skipped, and the query is repeated after a
+     * refresh while there are any, because an updated document (e.g. watered) still has to be deleted.
+     *
+     * @param userId ID of the user.
+     * @return Number of deleted entities.
+     */
     @Override
     public Long deleteByUser(final Long userId) throws IOException {
-        DeleteByQueryResponse response = this.client.deleteByQuery(
-            delete -> delete
-                .index(this.getIndex())
-                .query(
-                    query -> query.term(
-                        term -> term
-                            .field(AbstractSeed.FIELD_USER_ID)
-                            .value(FieldValue.of(userId))
+        long deleted = 0;
+        long conflicts;
+        int attempt = 0;
+        do {
+            // Without a refresh, the search still finds documents deleted a moment ago.
+            this.client.indices().refresh(refresh -> refresh.index(this.getIndex()));
+            final DeleteByQueryResponse response = this.client.deleteByQuery(
+                delete -> delete
+                    .index(this.getIndex())
+                    .query(
+                        query -> query.term(
+                            term -> term
+                                .field(AbstractSeed.FIELD_USER_ID)
+                                .value(FieldValue.of(userId))
+                        )
                     )
-                )
-        );
+                    .conflicts(Conflicts.Proceed)
+            );
+            deleted += Objects.requireNonNullElse(response.deleted(), 0L);
+            conflicts = Objects.requireNonNullElse(response.versionConflicts(), 0L);
+            attempt++;
+        } while (conflicts > 0 && attempt < DELETE_BY_USER_ATTEMPTS);
 
-        return response.deleted();
+        if (conflicts > 0) {
+            Log.warnv(
+                "{0} {1}(s) of user {2} changed during deletion and remain.",
+                conflicts,
+                this.getIndex(),
+                userId
+            );
+        }
+
+        return deleted;
     }
 
     @Override

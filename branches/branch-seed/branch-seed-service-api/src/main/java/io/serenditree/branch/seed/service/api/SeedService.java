@@ -15,9 +15,9 @@ public interface SeedService {
 
     List<String> retrieveTags(String name);
 
-    FenceResponse water(String id, String gardenId);
+    FenceResponse water(String id);
 
-    FenceResponse prune(String id, String gardenId);
+    FenceResponse prune(String id);
 
     FenceResponse delete(String id);
 

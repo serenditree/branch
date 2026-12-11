@@ -94,6 +94,19 @@ class UserLeafTest {
             // Already exists.
             Arguments.of(
                 FENCE_HEADERS,
+                Status.CONFLICT
+            ),
+            // Missing username or password.
+            Arguments.of(
+                new Headers(
+                    new Header(FenceHeaders.PASSWORD, PASSWORD)
+                ),
+                Status.BAD_REQUEST
+            ),
+            Arguments.of(
+                new Headers(
+                    new Header(FenceHeaders.USERNAME, UUID.randomUUID().toString().substring(0, 20))
+                ),
                 Status.BAD_REQUEST
             ),
             // Weak password.
@@ -136,6 +149,15 @@ class UserLeafTest {
                 ),
                 Status.BAD_REQUEST
             ),
+            // Email longer than its column.
+            Arguments.of(
+                new Headers(
+                    new Header(FenceHeaders.USERNAME, UUID.randomUUID().toString().substring(0, 20)),
+                    new Header(FenceHeaders.PASSWORD, PASSWORD),
+                    new Header(FenceHeaders.EMAIL, "x".repeat(250) + "@domain.com")
+                ),
+                Status.BAD_REQUEST
+            ),
             // Username too long.
             Arguments.of(
                 new Headers(
@@ -168,14 +190,15 @@ class UserLeafTest {
     @ParameterizedTest
     @MethodSource("signInHeadersSource")
     @Order(3)
-    void signInWrongUsernameOrPassword(Headers headers, Status expectedStatus) {
+    void signInWrongUsernameOrPassword(Headers headers, Status expectedStatus, String expectedMessage) {
         given()
             .headers(headers)
             .when()
             .post("sign-in")
             .then()
             .statusCode(expectedStatus.getStatusCode())
-            .header(HttpHeaders.AUTHORIZATION, nullValue());
+            .header(HttpHeaders.AUTHORIZATION, nullValue())
+            .body("message", equalTo(expectedMessage));
     }
 
     static Stream<Arguments> signInHeadersSource() {
@@ -186,7 +209,8 @@ class UserLeafTest {
                     new Header(FenceHeaders.USERNAME, USERNAME.substring(1)),
                     new Header(FenceHeaders.PASSWORD, PASSWORD)
                 ),
-                Status.UNAUTHORIZED
+                Status.UNAUTHORIZED,
+                "Unknown username."
             ),
             // Wrong password.
             Arguments.of(
@@ -194,7 +218,8 @@ class UserLeafTest {
                     new Header(FenceHeaders.USERNAME, USERNAME),
                     new Header(FenceHeaders.PASSWORD, USERNAME)
                 ),
-                Status.BAD_REQUEST
+                Status.UNAUTHORIZED,
+                "Wrong password."
             )
         );
     }

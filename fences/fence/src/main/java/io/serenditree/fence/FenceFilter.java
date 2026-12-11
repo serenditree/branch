@@ -10,6 +10,8 @@ import io.serenditree.fence.authorization.service.api.AuthorizationService;
 import io.serenditree.fence.model.FenceHeaders;
 import io.serenditree.fence.model.Principal;
 import io.serenditree.fence.model.api.FencePrincipal;
+import io.serenditree.fence.model.enums.RoleType;
+import io.serenditree.root.rest.exception.PersistenceExceptionMapper;
 import io.serenditree.root.rest.transfer.ApiResponse;
 import io.serenditree.root.util.maple.Maple;
 import jakarta.annotation.Priority;
@@ -17,7 +19,8 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.persistence.NoResultException;
-import jakarta.persistence.PersistenceException;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -29,7 +32,9 @@ import jakarta.ws.rs.core.Response;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.ConfigProvider;
 
-import java.sql.SQLIntegrityConstraintViolationException;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 /**
  * Custom {@link ContainerRequestFilter} that handles authentication and authorization before a request reaches the
@@ -44,6 +49,16 @@ public class FenceFilter implements ContainerRequestFilter {
     private static final String UNHANDLED_ERROR = ConfigProvider
         .getConfig()
         .getValue("serenditree.fence.error", String.class);
+
+    /**
+     * Name of {@link AbstractFenceEndpoint#retrieveAuthInformation}, which this filter answers itself.
+     */
+    private static final String AUTH_INFORMATION = "retrieveAuthInformation";
+
+    /**
+     * Path parameter of {@link AbstractFenceEndpoint#retrieveAuthInformation} with the user ID.
+     */
+    private static final String AUTH_INFORMATION_USER_ID = "userId";
 
     private final Provider<AuthenticationService> authenticationService;
     private final Provider<AuthorizationService> authorizationService;
@@ -68,8 +83,8 @@ public class FenceFilter implements ContainerRequestFilter {
 
     /**
      * Collects request information and dispatches to auth-methods when preconditions are met. If a resource method
-     * does not contain any authorization information, ie an annotation of type {@link Fenced} or {@link Open} the
-     * request is aborted.
+     * does not contain any authorization information, i.e. an annotation of type {@link Fenced} or {@link Open} on the
+     * method or {@link Fenced} on its resource class, the request is aborted.
      *
      * @param containerRequestContext {@link ContainerRequestContext}
      */
@@ -84,9 +99,10 @@ public class FenceFilter implements ContainerRequestFilter {
             final String request = "Request [" + containerRequestContext.getUriInfo().getPath() + "]";
             // Assure that authorization is defined and that the client is authorized to request the
             // target resource!
-            if (this.resourceInfo.getResourceMethod().isAnnotationPresent(Fenced.class)) {
+            final Fenced fenced = this.resolveFenced();
+            if (fenced != null) {
                 Log.debugv("{0} needs authorization or is for authentication purposes.", request);
-                this.applyAuthenticationAndAuthorization(containerRequestContext);
+                this.applyAuthenticationAndAuthorization(containerRequestContext, fenced);
             } else if (!this.resourceInfo.getResourceMethod().isAnnotationPresent(Open.class)) {
                 // To avoid unintentional access, (new) resources without auth-annotations are blocked per default.
                 Log.errorv("{0} has no authorization information.", request);
@@ -114,8 +130,12 @@ public class FenceFilter implements ContainerRequestFilter {
      * Dispatches to sign up/in methods or methods for authentication and authorization.
      *
      * @param containerRequestContext {@link ContainerRequestContext}
+     * @param fenced                  Authorization of the matched method.
      */
-    private void applyAuthenticationAndAuthorization(final ContainerRequestContext containerRequestContext) {
+    private void applyAuthenticationAndAuthorization(
+        final ContainerRequestContext containerRequestContext,
+        final Fenced fenced
+    ) {
 
         FencePrincipal notAuthenticatedUser = this.createPrincipal(containerRequestContext);
 
@@ -124,16 +144,20 @@ public class FenceFilter implements ContainerRequestFilter {
             // User is already signed in and should have a valid token.
             Log.debug("Authentication initiated...");
             // Token verification and recreation of the user with verified information only.
-            FencePrincipal authenticatedUser = this.authenticationService.get().authenticate(notAuthenticatedUser);
+            final FencePrincipal authenticatedUser = FenceFilter.isSystemRequest(fenced)
+                ? this.authenticationService.get().authenticateSystem(notAuthenticatedUser)
+                : this.authenticationService.get().authenticate(notAuthenticatedUser);
 
             if (authenticatedUser != null) {
                 // AUTHORIZATION
                 Log.debugv("Authenticated user: {0}", authenticatedUser);
                 Log.debug("Authorization initiated...");
-                this.applyAuthorization(containerRequestContext, authenticatedUser);
-                this.authenticationEvent
-                    .get()
-                    .fire(new io.serenditree.fence.model.FenceContext(authenticatedUser, true));
+                // Only for requests that reach their resource method.
+                if (this.applyAuthorization(containerRequestContext, authenticatedUser, fenced)) {
+                    this.authenticationEvent
+                        .get()
+                        .fire(new io.serenditree.fence.model.FenceContext(authenticatedUser, true));
+                }
             } else {
                 this.abortWith(
                     containerRequestContext,
@@ -170,14 +194,26 @@ public class FenceFilter implements ContainerRequestFilter {
      *
      * @param containerRequestContext {@link ContainerRequestContext}
      * @param authenticatedUser       Authenticated user.
+     * @param fenced                  Authorization of the matched method.
+     * @return True if the request may reach its resource method.
      */
-    private void applyAuthorization(
+    private boolean applyAuthorization(
         final ContainerRequestContext containerRequestContext,
-        final FencePrincipal authenticatedUser
+        final FencePrincipal authenticatedUser,
+        final Fenced fenced
     ) {
+        boolean authorized = false;
 
-        if (containerRequestContext.getUriInfo().getPath().contains("/auth/")) {
-            if (this.authorizationService.get().isAuthorized(containerRequestContext.getUriInfo())) {
+        if (this.isAuthInformationRequest()) {
+            // Only about the caller's own records: others could reveal who voted on a poll or owns an anonymous seed.
+            final String userId = containerRequestContext
+                .getUriInfo()
+                .getPathParameters(true)
+                .getFirst(AUTH_INFORMATION_USER_ID);
+            if (
+                String.valueOf(authenticatedUser.getId()).equals(userId) &&
+                this.authorizationService.get().isAuthorized(containerRequestContext.getUriInfo())
+            ) {
                 this.abortWith(
                     containerRequestContext,
                     Response.Status.OK,
@@ -191,13 +227,14 @@ public class FenceFilter implements ContainerRequestFilter {
                 );
             }
         } else {
-            if (this.authorizationService.get().isAuthorized(
+            authorized = this.authorizationService.get().isAuthorized(
                 authenticatedUser,
-                this.resourceInfo.getResourceMethod().getAnnotation(Fenced.class),
+                fenced,
                 this.resourceInfo.getResourceMethod(),
                 containerRequestContext.getUriInfo(),
                 containerRequestContext
-            )) {
+            );
+            if (authorized) {
                 // Authorization ok
                 Log.debugv(
                     "Authenticated user is authorized for matched resource [{0}::{1}].",
@@ -218,6 +255,52 @@ public class FenceFilter implements ContainerRequestFilter {
                 );
             }
         }
+
+        return authorized;
+    }
+
+    /**
+     * Resolves the authorization of the matched method: its own {@link Fenced}, or else, unless the method is
+     * {@link Open}, that of its resource class. A class-level {@link Fenced} therefore also covers methods added later
+     * without annotations.
+     *
+     * @return {@link Fenced}, or null for methods that are open or have no authorization information.
+     */
+    private Fenced resolveFenced() {
+        final Method method = this.resourceInfo.getResourceMethod();
+        Fenced fenced = method.getAnnotation(Fenced.class);
+        if (fenced == null && !method.isAnnotationPresent(Open.class)) {
+            fenced = this.resourceInfo.getResourceClass().getAnnotation(Fenced.class);
+        }
+
+        return fenced;
+    }
+
+    /**
+     * Checks if the matched method is meant for other services, i.e. allows the role SYSTEM. Such methods take system
+     * tokens only, and all others session tokens only: roles are hierarchical, so a system token would pass every
+     * user endpoint.
+     *
+     * @param fenced Authorization of the matched method.
+     * @return True for requests from other services.
+     */
+    private static boolean isSystemRequest(final Fenced fenced) {
+        return Arrays
+            .asList(fenced.rolesAllowed())
+            .contains(RoleType.SYSTEM);
+    }
+
+    /**
+     * Checks if the matched method is {@link AbstractFenceEndpoint#retrieveAuthInformation}.
+     * The request path is not used: it is decoded, so it may contain /auth/ elsewhere, e.g. in an encoded ID.
+     *
+     * @return True for requests about fence records.
+     */
+    private boolean isAuthInformationRequest() {
+        final Method method = this.resourceInfo.getResourceMethod();
+
+        return AbstractFenceEndpoint.class.equals(method.getDeclaringClass()) &&
+               AUTH_INFORMATION.equals(method.getName());
     }
 
     /**
@@ -234,26 +317,36 @@ public class FenceFilter implements ContainerRequestFilter {
         try {
             FencePrincipal persistenceUser = this.authenticationService.get().signUp(clientUser);
             this.authenticationEvent.get().fire(new io.serenditree.fence.model.FenceContext(persistenceUser, true));
-        } catch (PersistenceException e) {
-            if (Maple.toCausalChain(e).contains(SQLIntegrityConstraintViolationException.class)) {
+        } catch (Exception e) {
+            final Throwable rootCause = Maple.toRootCause(e);
+            // The violation may surface on commit, wrapped in an exception that is not a PersistenceException.
+            if (PersistenceExceptionMapper.isUniqueViolation(e)) {
                 this.abortWith(
                     containerRequestContext,
                     Response.Status.CONFLICT,
-                    "Username or email already exists"
+                    "Username or email already exists."
                 );
-            } else {
+            } else if (rootCause instanceof ConstraintViolationException violations) {
                 this.abortWith(
                     containerRequestContext,
                     Response.Status.BAD_REQUEST,
-                    Maple.toRootCause(e).getMessage()
+                    FenceFilter.toMessage(violations)
+                );
+            } else if (rootCause instanceof BadRequestException) {
+                this.abortWith(
+                    containerRequestContext,
+                    Response.Status.BAD_REQUEST,
+                    rootCause.getMessage()
+                );
+            } else {
+                // Not passed on: database messages may contain the failing row, including the password hash.
+                Log.error("Sign-up failed.", e);
+                this.abortWith(
+                    containerRequestContext,
+                    Response.Status.INTERNAL_SERVER_ERROR,
+                    "Sign-up failed."
                 );
             }
-        } catch (Exception e) {
-            this.abortWith(
-                containerRequestContext,
-                Response.Status.BAD_REQUEST,
-                Maple.toRootCause(e).getMessage()
-            );
         }
     }
 
@@ -270,31 +363,27 @@ public class FenceFilter implements ContainerRequestFilter {
         final ContainerRequestContext containerRequestContext,
         final FencePrincipal clientUser
     ) {
-        if (StringUtils.isBlank(clientUser.getUsername())) {
+        if (StringUtils.isBlank(clientUser.getUsername()) || StringUtils.isBlank(clientUser.getPassword())) {
             this.abortWith(
                 containerRequestContext,
                 Response.Status.BAD_REQUEST,
-                "Blank username."
+                "Username and password are required."
             );
-        }
-
-        if (StringUtils.isBlank(clientUser.getPassword())) {
-            this.abortWith(
-                containerRequestContext,
-                Response.Status.BAD_REQUEST,
-                "Blank password."
-            );
-        }
-
-        try {
-            FencePrincipal persistenceUser = this.authenticationService.get().signIn(clientUser);
-            this.authenticationEvent.get().fire(new io.serenditree.fence.model.FenceContext(persistenceUser, true));
-        } catch (NoResultException e) {
-            this.abortWith(
-                containerRequestContext,
-                Response.Status.UNAUTHORIZED,
-                "User does not exist."
-            );
+        } else {
+            // No WWW-Authenticate header on the 401s: leaf signs out on a 401 with one.
+            try {
+                final FencePrincipal persistenceUser = this.authenticationService.get().signIn(clientUser);
+                if (persistenceUser != null) {
+                    this.authenticationEvent
+                        .get()
+                        .fire(new io.serenditree.fence.model.FenceContext(persistenceUser, true));
+                } else {
+                    this.abortWith(containerRequestContext, Response.Status.UNAUTHORIZED, "Wrong password.");
+                }
+            } catch (NoResultException e) {
+                Log.warn("Sign-in failed: Unknown username.");
+                this.abortWith(containerRequestContext, Response.Status.UNAUTHORIZED, "Unknown username.");
+            }
         }
     }
 
@@ -330,6 +419,21 @@ public class FenceFilter implements ContainerRequestFilter {
                 }
             }
         });
+    }
+
+    /**
+     * Lists the violated constraints without the class names Hibernate puts in the exception's message.
+     *
+     * @param exception Failed bean validation.
+     * @return E.g. {@code username: size must be between 2 and 20}.
+     */
+    private static String toMessage(final ConstraintViolationException exception) {
+
+        return exception.getConstraintViolations()
+            .stream()
+            .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+            .sorted()
+            .collect(Collectors.joining("; "));
     }
 
     private void abortWith(

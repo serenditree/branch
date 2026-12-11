@@ -7,14 +7,6 @@ import java.util.regex.Pattern;
  */
 public class OakPassword {
     /**
-     * Regular expression that matches a word of a word-list with arbitrary delimiter.
-     */
-    public static final String WORD_LIST_REGEX = "(([a-zA-z]{2,})(?=[^a-zA-z]+|$)){5,}";
-    /**
-     * Compiled word-list pattern.
-     */
-    public static final Pattern WORD_LIST_PATTERN = Pattern.compile(OakPassword.WORD_LIST_REGEX);
-    /**
      * Regular expression that matches an Argon2 hash.
      */
     public static final String HASHED_PASSWORD_REGEX = "^\\$argon2([di]|id)\\$v=\\d+\\$m=\\d+,t=\\d+,p=\\d+\\$.+\\$.+$";
@@ -22,56 +14,121 @@ public class OakPassword {
      * Compiled Argon2 hash pattern.
      */
     public static final Pattern HASHED_PASSWORD_PATTERN = Pattern.compile(OakPassword.HASHED_PASSWORD_REGEX);
+
     /**
-     * Regular expression that matches a password which consists of numbers, uppercase, lowercase, and special
-     * characters or a word list or an Argon2 hash.
+     * Minimal accepted entropy of a password.
      */
-    public static final String PASSWORD_REGEX = "(((?=.*\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[^\\da-zA-Z]).+)|("
-        + WORD_LIST_REGEX + ")|("
-        + HASHED_PASSWORD_REGEX + "))";
-
     private static final int MIN_ENTROPY = 64;
-    private static final int EFF_WORD_LIST_COUNT = 7776;
+    /**
+     * Shortest repeat of an earlier part that counts as predictable.
+     */
+    private static final int MIN_REPEAT = 3;
+    /**
+     * Largest step between characters that continues a run.
+     */
+    private static final int MAX_STEP = 5;
+    /**
+     * How far back repeats are searched.
+     */
+    private static final int REPEAT_WINDOW = 64;
 
-    private static final Pattern LOWERCASE = Pattern.compile(".*[a-z].*");
-    private static final Pattern UPPERCASE = Pattern.compile(".*[A-Z].*");
-    private static final Pattern DIGITS = Pattern.compile(".*\\d.*");
-    private static final Pattern SPECIAL = Pattern.compile(".*[^a-zA-Z\\d].*");
+    private static final Pattern LOWERCASE = Pattern.compile("[a-z]");
+    private static final Pattern UPPERCASE = Pattern.compile("[A-Z]");
+    private static final Pattern DIGITS = Pattern.compile("\\d");
+    private static final Pattern SPECIAL = Pattern.compile("[^a-zA-Z\\d]");
 
     private OakPassword() {
     }
 
     /**
-     * Checks if the passwords' entropy is high enough.
+     * Checks if the password's entropy is high enough. Characters count as random from the classes the password uses,
+     * but only those that cannot be predicted from the ones before: repeats of an earlier part (aaaa, Aa1!Aa1!) and
+     * runs with a constant step (abc, 321, 2468) are left out. Dictionary words are not detected. Keep in line with
+     * {@code StOak.entropy()} in leaf.
      *
      * @param plainText Unencrypted password
      * @return boolean
      */
     public static boolean password(final String plainText) {
-        int count = 0;
-        int pool = EFF_WORD_LIST_COUNT;
+        double entropy = 0;
 
-        if (!WORD_LIST_PATTERN.matcher(plainText).matches()) {
-            count = plainText.length();
-            pool = 0;
-
-            if (LOWERCASE.matcher(plainText).matches()) {
+        if (plainText != null && !plainText.isEmpty()) {
+            int pool = 0;
+            if (LOWERCASE.matcher(plainText).find()) {
                 pool += 26;
             }
-            if (UPPERCASE.matcher(plainText).matches()) {
+            if (UPPERCASE.matcher(plainText).find()) {
                 pool += 26;
             }
-            if (DIGITS.matcher(plainText).matches()) {
+            if (DIGITS.matcher(plainText).find()) {
                 pool += 10;
             }
-            if (SPECIAL.matcher(plainText).matches()) {
+            if (SPECIAL.matcher(plainText).find()) {
                 pool += 33;
+            }
+            entropy = effectiveLength(plainText) * Math.log(pool) / Math.log(2);
+        }
+
+        return entropy >= MIN_ENTROPY;
+    }
+
+    /**
+     * Counts the characters that cannot be predicted from the ones before. A repeat of an earlier part counts as one.
+     *
+     * @param text Non-empty password.
+     * @return Number of unpredictable characters.
+     */
+    private static int effectiveLength(final String text) {
+        int count = 0;
+        int index = 0;
+        while (index < text.length()) {
+            if (OakPassword.continuesRun(text, index)) {
+                index++;
+            } else {
+                final int repeat = OakPassword.repeatLength(text, index);
+                count++;
+                index += repeat >= MIN_REPEAT ? repeat : 1;
             }
         }
 
-        double entropy = Math.log(Math.pow(pool, count)) / Math.log(2);
+        return count;
+    }
 
-        return entropy >= MIN_ENTROPY;
+    /**
+     * Checks if a character continues the step between the two before it.
+     *
+     * @param text  Password.
+     * @param index Position of the character.
+     * @return True if the character continues a run.
+     */
+    private static boolean continuesRun(final String text, final int index) {
+        boolean run = false;
+        if (index >= 2) {
+            final int step = text.charAt(index) - text.charAt(index - 1);
+            run = step == text.charAt(index - 1) - text.charAt(index - 2) && Math.abs(step) <= MAX_STEP;
+        }
+
+        return run;
+    }
+
+    /**
+     * Finds the longest repeat of an earlier part that starts at a position. It may overlap itself, as in aaaa.
+     *
+     * @param text  Password.
+     * @param index Position where the repeat starts.
+     * @return Length of the repeat, 0 if there is none.
+     */
+    private static int repeatLength(final String text, final int index) {
+        int longest = 0;
+        for (int from = Math.max(0, index - REPEAT_WINDOW); from < index; from++) {
+            int length = 0;
+            while (index + length < text.length() && text.charAt(from + length) == text.charAt(index + length)) {
+                length++;
+            }
+            longest = Math.max(longest, length);
+        }
+
+        return longest;
     }
 
     /**

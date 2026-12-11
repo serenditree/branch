@@ -3,20 +3,26 @@ package io.serenditree.leaf.poll;
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.poll.service.api.PollService;
 import io.serenditree.fence.AbstractFenceEndpoint;
-import io.serenditree.fence.annotation.Open;
+import io.serenditree.fence.annotation.Fenced;
+import io.serenditree.fence.model.enums.RoleType;
 import io.serenditree.root.log.annotation.Logged;
 import io.serenditree.root.rest.cache.annotation.CacheControlConfig;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 
+/**
+ * Endpoints for other services only.
+ */
 @Path("internal/poll")
 @Logged
 @CacheControlConfig(noCache = true)
+@Fenced(rolesAllowed = {RoleType.SYSTEM})
 public class PollLeafInternal extends AbstractFenceEndpoint {
 
     private final PollService pollService;
@@ -34,9 +40,8 @@ public class PollLeafInternal extends AbstractFenceEndpoint {
     @Path("create")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Open
     @Transactional
-    public Response create(final List<Poll> polls) {
+    public Response create(final List<@Valid Poll> polls) {
 
         return this.buildResponse(
             this.pollService.create(polls),
@@ -49,7 +54,6 @@ public class PollLeafInternal extends AbstractFenceEndpoint {
     @DELETE
     @Path("seed/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Open
     @Transactional
     public Response deleteBySeed(@PathParam("id") String seedId) {
 

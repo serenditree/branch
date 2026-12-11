@@ -7,6 +7,7 @@ import io.serenditree.fence.model.api.FenceEntity;
 import io.serenditree.fence.model.api.FenceUser;
 import io.serenditree.fence.model.enums.RoleType;
 import io.serenditree.root.data.generic.model.validation.ValidationGroups;
+import io.serenditree.root.util.oak.OakQuery;
 import io.serenditree.root.util.oak.OakEmail;
 import io.serenditree.root.util.oak.OakPassword;
 import jakarta.json.bind.annotation.JsonbTransient;
@@ -42,7 +43,8 @@ import java.util.Set;
     name = User.RETRIEVE_BY_SUBSTRING,
     query = "SELECT u " +
             "FROM User u " +
-            "WHERE lower(u.username) LIKE :" + User.SUBSTRING_REFERENCE,
+            "WHERE lower(u.username) LIKE :" + User.SUBSTRING_REFERENCE + " ESCAPE '" + OakQuery.LIKE_ESCAPE + "' " +
+            "ORDER BY u.username",
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
 )
 @NamedStatement(
@@ -71,14 +73,15 @@ public class User extends AbstractTimestampedFenceEntity<Long> implements FenceU
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotNull
     @Size(min = 2, max = 20)
     @Column(name = USERNAME_REFERENCE)
     private String username;
 
-    @Size(min = 10)
-    @Pattern(regexp = OakPassword.PASSWORD_REGEX)
+    @Pattern(regexp = OakPassword.HASHED_PASSWORD_REGEX)
     private String password;
 
+    @Size(max = 255)
     @Pattern(regexp = OakEmail.EMAIL_REGEX, flags = Pattern.Flag.CASE_INSENSITIVE)
     @Column(name = EMAIL_REFERENCE)
     private String email;

@@ -1,0 +1,254 @@
+package io.serenditree.branch.seed.service;
+
+import io.serenditree.branch.poll.model.entities.Poll;
+import io.serenditree.branch.poll.service.api.PollServiceClient;
+import io.serenditree.branch.seed.model.entities.Seed;
+import io.serenditree.branch.seed.repository.api.SeedRepository;
+import io.serenditree.branch.seed.service.api.GardenService;
+import io.serenditree.fence.model.FenceResponse;
+import io.serenditree.root.data.geo.model.LngLat;
+import io.serenditree.root.test.extension.LogLevel;
+import io.serenditree.root.test.extension.LogLevelExtension;
+import io.serenditree.root.test.extension.LogLevels;
+import jakarta.enterprise.event.Event;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.InternalServerErrorException;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.opensearch.client.opensearch._types.ErrorResponse;
+import org.opensearch.client.opensearch._types.OpenSearchException;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@ExtendWith(LogLevelExtension.class)
+class OpenSearchSeedServiceTest {
+
+    private static final String SEED_ID = "seed";
+    private static final String GARDEN_ID = "garden";
+
+    @Mock
+    SeedRepository seedRepository;
+    @Mock
+    GardenService gardenService;
+    @Mock
+    PollServiceClient pollServiceClient;
+    @Mock
+    Event<Seed> onCreation;
+    @Mock
+    Event<String> onDeletion;
+
+    OpenSearchSeedService seedService;
+
+    @BeforeEach
+    void setUp() {
+        this.seedService = new OpenSearchSeedService(
+            this.seedRepository,
+            this.gardenService,
+            this.pollServiceClient,
+            this.onCreation,
+            this.onDeletion
+        );
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // CREATE
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    void createTest() throws IOException {
+        final Poll poll = new Poll("poll");
+        final Seed seed = this.buildSeedWithPoll(poll);
+        final List<Poll> created = List.of(new Poll("created"));
+        when(this.pollServiceClient.create(List.of(poll))).thenReturn(created);
+
+        assertSame(seed, this.seedService.create(seed));
+        verify(this.seedRepository).persist(seed);
+        assertEquals(seed.getId(), poll.getSeedId());
+        assertSame(created, seed.getPolls());
+        verify(this.onCreation).fire(seed);
+        verify(this.seedRepository, never()).deleteById(any());
+    }
+
+    @Test
+    @LogLevel(LogLevels.OFF)
+    void createInvalidPollsTest() throws IOException {
+        final Seed seed = this.buildSeedWithPoll(new Poll("poll"));
+        when(this.pollServiceClient.create(any())).thenThrow(new BadRequestException());
+
+        final WebApplicationException e = assertThrows(
+            WebApplicationException.class,
+            () -> this.seedService.create(seed)
+        );
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), e.getResponse().getStatus());
+        this.assertDiscarded(seed);
+    }
+
+    @ParameterizedTest
+    @MethodSource("pollFailureSource")
+    @LogLevel(LogLevels.OFF)
+    void createPollFailureTest(final RuntimeException failure) throws IOException {
+        final Seed seed = this.buildSeedWithPoll(new Poll("poll"));
+        when(this.pollServiceClient.create(any())).thenThrow(failure);
+
+        final WebApplicationException e = assertThrows(
+            WebApplicationException.class,
+            () -> this.seedService.create(seed)
+        );
+        assertEquals(Response.Status.BAD_GATEWAY.getStatusCode(), e.getResponse().getStatus());
+        this.assertDiscarded(seed);
+    }
+
+    static Stream<RuntimeException> pollFailureSource() {
+        return Stream.of(
+            // Unreachable, or no response in time: the polls may have been stored nevertheless.
+            new ProcessingException("timeout"),
+            new InternalServerErrorException(),
+            new IllegalStateException("unreadable response")
+        );
+    }
+
+    @Test
+    @LogLevel(LogLevels.OFF)
+    void createDiscardFailureTest() throws IOException {
+        final Seed seed = this.buildSeedWithPoll(new Poll("poll"));
+        when(this.pollServiceClient.create(any())).thenThrow(new ProcessingException("timeout"));
+        when(this.seedRepository.deleteById(any())).thenThrow(new IOException("unavailable"));
+
+        // The original failure is reported, not the failed clean-up.
+        final WebApplicationException e = assertThrows(
+            WebApplicationException.class,
+            () -> this.seedService.create(seed)
+        );
+        assertEquals(Response.Status.BAD_GATEWAY.getStatusCode(), e.getResponse().getStatus());
+        verify(this.onCreation, never()).fire(any());
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // WATER and PRUNE
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    void waterTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+
+        assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
+        // The garden of the stored seed, and only after the seed.
+        InOrder order = inOrder(this.seedRepository, this.gardenService);
+        order.verify(this.seedRepository).water(SEED_ID);
+        order.verify(this.gardenService).water(GARDEN_ID);
+    }
+
+    @Test
+    void pruneTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+
+        assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
+        InOrder order = inOrder(this.seedRepository, this.gardenService);
+        order.verify(this.seedRepository).prune(SEED_ID);
+        order.verify(this.gardenService).prune(GARDEN_ID);
+    }
+
+    @Test
+    void withoutGardenTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(null));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+
+        assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
+        assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
+        verifyNoInteractions(this.gardenService);
+    }
+
+    @Test
+    void missingSeedTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(null);
+
+        assertThrows(NotFoundException.class, () -> this.seedService.water(SEED_ID));
+        assertThrows(NotFoundException.class, () -> this.seedService.prune(SEED_ID));
+        verify(this.seedRepository, never()).water(any());
+        verify(this.seedRepository, never()).prune(any());
+        verifyNoInteractions(this.gardenService);
+    }
+
+    @Test
+    @LogLevel(LogLevels.OFF)
+    void gardenFailureTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.gardenService.water(GARDEN_ID)).thenThrow(
+            new OpenSearchException(
+                ErrorResponse.of(
+                    response -> response
+                        .status(404)
+                        .error(error -> error.type("document_missing_exception").reason("missing"))
+                )
+            )
+        );
+        when(this.gardenService.prune(GARDEN_ID)).thenThrow(new IOException("unavailable"));
+
+        // The seed has been updated, so the request succeeds and its fence record is written.
+        assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
+        assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // UTIL
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    private Seed buildNewSeed() {
+        final Seed seed = new Seed();
+        seed.setTitle("seed");
+        seed.setLocation(new LngLat(16.36, 48.21));
+
+        return seed;
+    }
+
+    private Seed buildSeedWithPoll(final Poll poll) {
+        final Seed seed = this.buildNewSeed();
+        seed.setPolls(List.of(poll));
+
+        return seed;
+    }
+
+    private void assertDiscarded(final Seed seed) throws IOException {
+        verify(this.seedRepository).persist(seed);
+        verify(this.seedRepository).deleteById(seed.getId());
+        // Removes polls that were stored although the request failed.
+        verify(this.onDeletion).fire(seed.getId());
+        verify(this.onCreation, never()).fire(any());
+    }
+
+    private Seed buildSeed(final String gardenId) {
+        final Seed seed = new Seed();
+        seed.setId(SEED_ID);
+        seed.setGardenId(gardenId);
+
+        return seed;
+    }
+}

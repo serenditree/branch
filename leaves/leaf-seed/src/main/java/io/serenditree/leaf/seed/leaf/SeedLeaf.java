@@ -108,10 +108,10 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         expirationUnit = ChronoUnit.DAYS
     )
     @Transactional(Transactional.TxType.NEVER)
-    public Response water(final @PathParam("id") String id, final @QueryParam("garden") String gardenId) {
+    public Response water(final @PathParam("id") String id) {
 
         return this.buildResponse(
-            this.seedService.water(id, gardenId),
+            this.seedService.water(id),
             r -> r != null && r.getId() != null,
             Response.Status.INTERNAL_SERVER_ERROR
         );
@@ -129,10 +129,10 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         expirationUnit = ChronoUnit.DAYS
     )
     @Transactional(Transactional.TxType.NEVER)
-    public Response prune(final @PathParam("id") String id, final @QueryParam("garden") String gardenId) {
+    public Response prune(final @PathParam("id") String id) {
 
         return this.buildResponse(
-            this.seedService.prune(id, gardenId),
+            this.seedService.prune(id),
             r -> r != null && r.getId() != null,
             Response.Status.INTERNAL_SERVER_ERROR
         );

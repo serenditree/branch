@@ -1,11 +1,14 @@
 package io.serenditree.leaf.seed.config;
 
 import io.quarkus.logging.Log;
+import io.serenditree.branch.seed.model.entities.Garden;
 import io.serenditree.branch.seed.model.entities.Seed;
+import io.serenditree.branch.seed.service.api.GardenService;
 import io.serenditree.branch.seed.service.api.SeedService;
 import io.serenditree.fence.AbstractFenceDecorator;
 import io.serenditree.fence.model.FenceRecordAssertion;
 import io.serenditree.fence.model.enums.FenceActionType;
+import io.serenditree.root.rest.exception.ApiExceptionResponse;
 import io.serenditree.root.util.oak.OakHtml;
 import jakarta.annotation.Priority;
 import jakarta.decorator.Decorator;
@@ -20,31 +23,90 @@ import jakarta.interceptor.Interceptor;
 public abstract class SeedFence extends AbstractFenceDecorator implements SeedService {
 
     protected SeedService seedService;
+    private final GardenService gardenService;
 
     @Inject
-    protected SeedFence(@Delegate SeedService seedService) {
+    protected SeedFence(@Delegate SeedService seedService, GardenService gardenService) {
         this.seedService = seedService;
+        this.gardenService = gardenService;
     }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // API
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     @Override
     public Seed create(Seed seed) {
-        if (seed.getParentId() != null && seed.isTrail()) {
-            this.authorizationService.assertThat(
-                FenceRecordAssertion.fluentBuilder()
-                    .setUserId(this.principal.getId().toString())
-                    .setEntityId(seed.getParentId())
-                    .setActionType(FenceActionType.CRUD)
-                    .setRecordRequired(true)
-                    .build()
-            );
-        }
-
         Log.debugv("Applying fence-decoration with principal {0}.", this.principal.getId());
+        // First: the checks for trails depend on what is derived.
+        this.deriveReferences(seed);
+        // Only owners extend their trails, or start trails from their seeds.
+        if (seed.getTrailId() != null) {
+            this.assertOwner(seed.getTrailId());
+        }
+        if (seed.getParentId() != null && seed.isTrail()) {
+            this.assertOwner(seed.getParentId());
+        }
         this.sanitize(seed);
         seed.setUserId(this.principal.getId());
         seed.setUsername(this.principal.getUsername());
+        if (seed.getPolls() != null) {
+            seed.getPolls().forEach(poll -> poll.setUserId(this.principal.getId()));
+        }
 
         return this.seedService.create(seed);
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // SUB
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * Checks the references of a new seed, and takes what follows from them from the referenced entities rather than
+     * from the client: a branch of a seed is placed at that seed and belongs to its garden, a seed in a garden is
+     * placed at the garden, and a seed on a trail is a trail seed.
+     *
+     * @param seed Seed from user input.
+     */
+    private void deriveReferences(final Seed seed) {
+        if (seed.getParentId() != null) {
+            final Seed parent = this.seedService.retrieveById(seed.getParentId());
+            if (parent == null) {
+                throw ApiExceptionResponse.badRequest("Unknown parent seed.");
+            }
+            seed.setGardenId(parent.getGardenId());
+            seed.setLocation(parent.getLocation());
+        } else if (seed.getGardenId() != null) {
+            final Garden garden = this.gardenService.retrieveById(seed.getGardenId());
+            if (garden == null) {
+                throw ApiExceptionResponse.badRequest("Unknown garden.");
+            }
+            seed.setLocation(garden.getLocation());
+        }
+        if (seed.getTrailId() != null) {
+            // Trails are referenced by their first seed, whose trail ID is its own ID.
+            final Seed first = this.seedService.retrieveById(seed.getTrailId());
+            if (first == null || !first.isTrail() || !seed.getTrailId().equals(first.getTrailId())) {
+                throw ApiExceptionResponse.badRequest("Unknown trail.");
+            }
+            seed.setTrail(true);
+        }
+    }
+
+    /**
+     * Asserts that the principal owns an entity: the fence record of its creation is required.
+     *
+     * @param entityId ID of the entity.
+     */
+    private void assertOwner(final String entityId) {
+        this.authorizationService.assertThat(
+            FenceRecordAssertion.fluentBuilder()
+                .setUserId(this.principal.getId().toString())
+                .setEntityId(entityId)
+                .setActionType(FenceActionType.CRUD)
+                .setRecordRequired(true)
+                .build()
+        );
     }
 
     /**
@@ -61,7 +123,10 @@ public abstract class SeedFence extends AbstractFenceDecorator implements SeedSe
         if (seed.getPolls() != null) {
             seed.getPolls().forEach(poll -> {
                 OakHtml.sanitize(poll.getTitle());
-                poll.getOptions().forEach(option -> OakHtml.sanitize(option.getText()));
+                // Missing options are rejected by the poll service.
+                if (poll.getOptions() != null) {
+                    poll.getOptions().forEach(option -> OakHtml.sanitize(option.getText()));
+                }
             });
         }
     }

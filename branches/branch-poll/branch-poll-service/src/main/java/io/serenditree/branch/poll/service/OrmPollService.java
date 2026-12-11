@@ -32,6 +32,7 @@ public class OrmPollService implements PollService {
      */
     @Override
     public List<Poll> create(List<Poll> polls) {
+        polls.forEach(this::reset);
         this.pollRepository.persist(polls);
 
         return polls;
@@ -81,5 +82,19 @@ public class OrmPollService implements PollService {
     @Override
     public Integer deleteByUser(Long userId) {
         return this.pollRepository.deleteByUser(userId);
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // SUB
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    private void reset(final Poll poll) {
+        poll.setId(null);
+        if (poll.getOptions() != null) {
+            poll.getOptions().forEach(option -> {
+                option.setId(null);
+                option.setVotes(0);
+            });
+        }
     }
 }

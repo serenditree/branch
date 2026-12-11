@@ -7,9 +7,12 @@ import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
 import jakarta.ws.rs.NotAuthorizedException;
 import org.jose4j.jwk.JsonWebKey;
+import org.jose4j.jws.JsonWebSignature;
 import org.jose4j.jwt.JwtClaims;
 import org.jose4j.jwt.consumer.InvalidJwtException;
 import org.jose4j.jwt.consumer.JwtConsumer;
+import org.jose4j.jwt.consumer.JwtContext;
+import org.jose4j.jwx.HeaderParameterNames;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -71,8 +74,6 @@ class JoseTokenServiceTest {
     @Test
     @LogLevel(LogLevels.WARNING)
     void authenticateTest() throws Exception {
-        when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_TYPE_KEY))
-            .thenReturn(JoseTokenService.JWT_TYPE_SESSION);
         when(this.jwtClaims.getSubject())
             .thenReturn("1");
         when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_USERNAME_KEY))
@@ -81,7 +82,7 @@ class JoseTokenServiceTest {
             .thenReturn(List.of("USER", "HUMAN"));
 
         String token = this.tokenService.buildToken(this.notAuthenticated);
-        when(this.jwtConsumer.processToClaims(token)).thenReturn(this.jwtClaims);
+        when(this.jwtConsumer.process(token)).thenReturn(this.buildContext(JoseTokenService.JWT_TYPE_SESSION));
         FencePrincipal authenticated = this.tokenService.authenticate(token);
 
         assertEquals(this.notAuthenticated.getId(), authenticated.getId());
@@ -98,7 +99,7 @@ class JoseTokenServiceTest {
     @LogLevel(LogLevels.SEVERE)
     void invalidTokenTest() throws Exception {
         String token = this.tokenService.buildToken(this.notAuthenticated);
-        when(this.jwtConsumer.processToClaims(token))
+        when(this.jwtConsumer.process(token))
             .thenThrow(new InvalidJwtException("Invalid token provided", Collections.emptyList(), null));
 
         assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
@@ -108,12 +109,31 @@ class JoseTokenServiceTest {
     @LogLevel(LogLevels.SEVERE)
     void invalidTokenTypeTest() throws Exception {
         String token = this.tokenService.buildToken(this.notAuthenticated);
-        when(this.jwtConsumer.processToClaims(token)).thenReturn(this.jwtClaims);
-        when(this.jwtClaims.getStringClaimValue(JoseTokenService.JWT_TYPE_KEY)).thenReturn("verification", null);
+        when(this.jwtConsumer.process(token)).thenReturn(
+            this.buildContext(JoseTokenService.JWT_TYPE_SYSTEM),
+            this.buildContext("verification+jwt"),
+            this.buildContext(null)
+        );
 
         // Token of another type.
         assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
+        assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
         // Token without type.
         assertThrows(NotAuthorizedException.class, () -> this.tokenService.authenticate(token));
+    }
+
+    /**
+     * Builds what the consumer returns for a token: the claims, and the signed JWT with its typ header.
+     *
+     * @param type Value of the typ header, or null for none.
+     * @return Context of a processed token.
+     */
+    private JwtContext buildContext(final String type) {
+        final JsonWebSignature jws = new JsonWebSignature();
+        if (type != null) {
+            jws.setHeader(HeaderParameterNames.TYPE, type);
+        }
+
+        return new JwtContext(this.jwtClaims, List.of(jws));
     }
 }

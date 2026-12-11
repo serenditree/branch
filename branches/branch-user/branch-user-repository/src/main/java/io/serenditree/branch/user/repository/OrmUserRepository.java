@@ -5,6 +5,7 @@ import io.serenditree.branch.user.model.entities.User;
 import io.serenditree.branch.user.repository.api.UserRepository;
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.RoleType;
+import io.serenditree.root.util.oak.OakQuery;
 import jakarta.enterprise.context.Dependent;
 import jakarta.persistence.PersistenceException;
 import jakarta.validation.ValidationException;
@@ -22,6 +23,8 @@ import java.util.List;
     }
 )
 public class OrmUserRepository implements UserRepository {
+
+    static final int MAX_RESULTS = 10;
 
     @Override
     public User create(User user) {
@@ -47,7 +50,8 @@ public class OrmUserRepository implements UserRepository {
     @Override
     public List<User> retrieveBySubstring(String substring) {
         return this.getEntityManager().createNamedQuery(User.RETRIEVE_BY_SUBSTRING, User.class)
-            .setParameter(User.SUBSTRING_REFERENCE, substring.toLowerCase() + "%")
+            .setParameter(User.SUBSTRING_REFERENCE, OakQuery.escapeLike(substring.toLowerCase()) + "%")
+            .setMaxResults(MAX_RESULTS)
             .getResultList();
     }
 

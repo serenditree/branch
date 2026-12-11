@@ -21,21 +21,18 @@ class FenceRecordAssertionTest {
         assertEquals("test2", assertion1.getEntityId());
         assertEquals(FenceActionType.CRUD, assertion1.getActionType());
         assertTrue(assertion1.isRecordRequired());
-        assertEquals(-1, assertion1.getRecordCount());
 
         FenceRecordAssertion assertion2 = FenceRecordAssertion.fluentBuilder()
             .setUserId("test3")
             .setEntityId("test4")
             .setActionType(FenceActionType.METHOD)
             .setRecordRequired(false)
-            .setRecordCount(2)
             .build();
 
         assertEquals("test3", assertion2.getUserId());
         assertEquals("test4", assertion2.getEntityId());
         assertEquals(FenceActionType.METHOD, assertion2.getActionType());
         assertFalse(assertion2.isRecordRequired());
-        assertEquals(2, assertion2.getRecordCount());
     }
 
     @Test
@@ -121,7 +118,6 @@ class FenceRecordAssertionTest {
         assertEquals("test2", assertion.getEntityId());
         assertEquals(FenceActionType.CRUD, assertion.getActionType());
         assertFalse(assertion.isRecordRequired());
-        assertEquals(-1, assertion.getRecordCount());
     }
 
     @Test
@@ -156,14 +152,12 @@ class FenceRecordAssertionTest {
 
         FenceRecordAssertion assertion = assertionBuilder
             .setRecordRequired(true)
-            .setRecordCount(2)
             .build();
 
         assertEquals("test1", assertion.getUserId());
         assertEquals("test2", assertion.getEntityId());
         assertEquals(FenceActionType.METHOD, assertion.getActionType());
         assertTrue(assertion.isRecordRequired());
-        assertEquals(2, assertion.getRecordCount());
     }
 
     @Test

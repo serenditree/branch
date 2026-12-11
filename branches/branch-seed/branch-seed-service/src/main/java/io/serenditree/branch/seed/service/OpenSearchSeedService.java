@@ -8,16 +8,16 @@ import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.repository.api.SeedRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
 import io.serenditree.branch.seed.service.api.SeedService;
-import io.serenditree.fence.annotation.FenceContext;
 import io.serenditree.fence.model.FenceResponse;
-import io.serenditree.fence.model.api.FencePrincipal;
+import io.serenditree.root.rest.exception.ApiExceptionResponse;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.InternalServerErrorException;
-import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import org.opensearch.client.opensearch._types.OpenSearchException;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +25,6 @@ import java.util.List;
 @Dependent
 public class OpenSearchSeedService implements SeedService {
 
-    private final FencePrincipal principal;
     private final SeedRepository seedRepository;
     private final GardenService gardenService;
     private final PollServiceClient pollServiceClient;
@@ -34,14 +33,12 @@ public class OpenSearchSeedService implements SeedService {
 
     @Inject
     public OpenSearchSeedService(
-        @FenceContext FencePrincipal principal,
         SeedRepository seedRepository,
         GardenService gardenService,
         PollServiceClient pollServiceClient,
         Event<Seed> onCreation,
         Event<String> onDeletion
     ) {
-        this.principal = principal;
         this.seedRepository = seedRepository;
         this.gardenService = gardenService;
         this.pollServiceClient = pollServiceClient;
@@ -60,27 +57,14 @@ public class OpenSearchSeedService implements SeedService {
 
         try {
             this.seedRepository.persist(seed);
-            if (seed.getPolls() != null && !seed.getPolls().isEmpty()) {
-                for (Poll poll : seed.getPolls()) {
-                    poll.setUserId(this.principal.getId());
-                    poll.setSeedId(seed.getId());
-                }
-                seed.setPolls(this.pollServiceClient.create(seed.getPolls()));
-            }
-            this.onCreation.fire(seed);
-
         } catch (IOException e) {
             Log.errorv(e, "Error while persisting seed {0}.", seed.getId());
             throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
-
-        } catch (ProcessingException processingException) {
-            try {
-                this.seedRepository.deleteById(seed.getId());
-            } catch (IOException e) {
-                Log.errorv(e, "Error during deletion of seed {0}.", seed.getId());
-            }
-            throw new WebApplicationException(processingException, Response.Status.BAD_GATEWAY);
         }
+        if (seed.getPolls() != null && !seed.getPolls().isEmpty()) {
+            seed.setPolls(this.createPolls(seed));
+        }
+        this.onCreation.fire(seed);
 
         return seed;
     }
@@ -117,32 +101,14 @@ public class OpenSearchSeedService implements SeedService {
     }
 
     @Override
-    public FenceResponse water(String id, String gardenId) {
-        try {
-            if (gardenId != null) {
-                this.gardenService.water(gardenId);
-            }
-            return this.seedRepository.water(id);
-        } catch (IOException e) {
-            Log.errorv(e, "Could not water seed {0}.", id);
-            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
-        }
+    public FenceResponse water(String id) {
+        return this.waterOrPrune(id, true);
     }
 
     @Override
-    public FenceResponse prune(String id, String gardenId) {
-        try {
-            if (gardenId != null) {
-                this.gardenService.prune(gardenId);
-            }
-
-            return this.seedRepository.prune(id);
-        } catch (IOException e) {
-            Log.errorv(e, "Could not prune seed {0}.", id);
-            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
-        }
+    public FenceResponse prune(String id) {
+        return this.waterOrPrune(id, false);
     }
-
 
     @Override
     public FenceResponse delete(String id) {
@@ -168,5 +134,78 @@ public class OpenSearchSeedService implements SeedService {
             Log.errorv(e, "Could not delete seed(s) by user {0}.", userId);
             throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
         }
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // SUB
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    private List<Poll> createPolls(final Seed seed) {
+        final List<Poll> polls;
+        try {
+            for (Poll poll : seed.getPolls()) {
+                poll.setSeedId(seed.getId());
+            }
+            polls = this.pollServiceClient.create(seed.getPolls());
+        } catch (RuntimeException e) {
+            this.discard(seed.getId());
+            throw this.buildPollException(seed.getId(), e);
+        }
+
+        return polls;
+    }
+
+    private void discard(final String id) {
+        try {
+            this.seedRepository.deleteById(id);
+            this.onDeletion.fire(id);
+        } catch (IOException | RuntimeException e) {
+            Log.errorv(e, "Could not delete seed {0} after its polls failed.", id);
+        }
+    }
+
+    private WebApplicationException buildPollException(final String id, final RuntimeException exception) {
+        final WebApplicationException pollException;
+        if (exception instanceof WebApplicationException e &&
+            e.getResponse().getStatus() == Response.Status.BAD_REQUEST.getStatusCode()) {
+            Log.warnv("Polls of seed {0} rejected: {1}", id, e.getMessage());
+            pollException = ApiExceptionResponse.badRequest("Invalid polls.");
+        } else {
+            Log.errorv(exception, "Could not create the polls of seed {0}.", id);
+            pollException = new WebApplicationException(exception, Response.Status.BAD_GATEWAY);
+        }
+
+        return pollException;
+    }
+
+    private FenceResponse waterOrPrune(final String id, final boolean water) {
+        final String action = water ? "water" : "prune";
+        final Seed seed;
+        final FenceResponse response;
+
+        try {
+            seed = this.seedRepository.retrieveById(id);
+            if (seed == null) {
+                throw new NotFoundException("Seed " + id + " not found.");
+            }
+            response = water ? this.seedRepository.water(id) : this.seedRepository.prune(id);
+        } catch (IOException e) {
+            Log.errorv(e, "Could not {0} seed {1}.", action, id);
+            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
+        }
+
+        if (seed.getGardenId() != null) {
+            try {
+                if (water) {
+                    this.gardenService.water(seed.getGardenId());
+                } else {
+                    this.gardenService.prune(seed.getGardenId());
+                }
+            } catch (IOException | OpenSearchException e) {
+                Log.warnv(e, "Could not {0} garden {1} of seed {2}.", action, seed.getGardenId(), id);
+            }
+        }
+
+        return response;
     }
 }

@@ -6,6 +6,4 @@ import java.util.List;
 
 public interface PollServiceClient {
     List<Poll> create(List<Poll> polls);
-
-    void deleteBySeed(String seedId);
 }

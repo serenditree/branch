@@ -17,9 +17,9 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityExistsException;
+import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -74,6 +74,11 @@ public class JoseOrmAuthenticationService implements AuthenticationService {
         return this.tokenService.authenticate(clientUser.getToken());
     }
 
+    @Override
+    public FencePrincipal authenticateSystem(final FencePrincipal clientService) {
+        return this.tokenService.authenticateSystem(clientService.getToken());
+    }
+
     /**
      * Creates a new user using an implementation of {@link AuthorizationRepository}. A {@link FenceRecord} is
      * created to authorize the user to manage the account.
@@ -100,29 +105,28 @@ public class JoseOrmAuthenticationService implements AuthenticationService {
      * {@link PasswordService}.
      *
      * @param clientUser Unauthenticated user.
-     * @return Authenticated user with information from persistence.
+     * @return Authenticated user with information from persistence, or null if the password is wrong.
+     * @throws NoResultException If the username is unknown.
      */
     @Override
     public FencePrincipal signIn(final FencePrincipal clientUser) {
         this.assertAuthenticationAwareness();
 
-        // Retrieve stored user information!
-        Log.debugv("Retrieving user {0} from persistence...", clientUser.getUsername());
-        FencePrincipal persistenceUser = this.authenticationAwareService
+        final FencePrincipal persistenceUser = this.authenticationAwareService
             .retrievePrincipalByUsername(clientUser.getUsername());
 
-        // Check password!
+        FencePrincipal signedIn = null;
         Log.debug("Checking password...");
         if (this.passwordService.verify(persistenceUser.getPassword(), clientUser.getPassword())) {
             Log.debug("User with corresponding password found. Creating token...");
             persistenceUser.setToken(this.tokenService.buildToken(persistenceUser));
+            signedIn = persistenceUser;
         } else {
-            Log.warnv("User found but provided password is wrong: {0}", clientUser);
+            Log.warnv("Sign-in of user {0} failed: wrong password.", persistenceUser.getId());
             // TODO remember login attempt
-            throw new BadRequestException("Wrong password.");
         }
 
-        return persistenceUser;
+        return signedIn;
     }
 
     /**

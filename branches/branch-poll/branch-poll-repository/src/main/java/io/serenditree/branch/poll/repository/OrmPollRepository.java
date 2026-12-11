@@ -5,10 +5,9 @@ import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.poll.repository.api.PollRepository;
 import io.serenditree.fence.model.FenceResponse;
 import jakarta.enterprise.context.Dependent;
-import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.NoResultException;
-import jakarta.persistence.NonUniqueResultException;
+import jakarta.persistence.PersistenceException;
+import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.faulttolerance.Retry;
 
 import java.util.List;
@@ -20,10 +19,8 @@ import java.util.UUID;
 @Dependent
 @Retry(
     abortOn = {
-        EntityExistsException.class,
-        EntityNotFoundException.class,
-        NonUniqueResultException.class,
-        NoResultException.class
+        PersistenceException.class,
+        ValidationException.class
     }
 )
 public class OrmPollRepository implements PollRepository {
@@ -43,20 +40,26 @@ public class OrmPollRepository implements PollRepository {
     }
 
     /**
-     * Increments the vote count for the given option of the given poll.
+     * Increments the vote count for the given option of the given poll. The fence checks the poll ID, so the option
+     * must belong to that poll.
      *
      * @param pollId   Poll
      * @param optionId Option to vote for.
      * @return {@link FenceResponse} containing the ID of the poll for {@link io.serenditree.fence.model.FenceRecord}
      * creation.
+     * @throws EntityNotFoundException if the poll has no such option.
      */
     @Override
     public FenceResponse vote(UUID pollId, Long optionId) {
-        int result = this.getEntityManager().createNamedStatement(Poll.VOTE)
+        final int result = this.getEntityManager().createNamedStatement(Poll.VOTE)
+            .setParameter(Poll.POLL_REFERENCE, pollId)
             .setParameter(Poll.OPTION_REFERENCE, optionId)
             .execute();
+        if (result != 1) {
+            throw new EntityNotFoundException("Poll " + pollId + " has no option " + optionId + ".");
+        }
 
-        return result == 1 ? new FenceResponse(pollId) : new FenceResponse(null);
+        return new FenceResponse(pollId);
     }
 
     /**

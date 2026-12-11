@@ -4,6 +4,7 @@ import io.serenditree.fence.authentication.service.api.PasswordService;
 import io.serenditree.root.util.oak.OakPassword;
 import jakarta.ws.rs.BadRequestException;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +26,7 @@ class ArgonPasswordServiceTest {
     }
 
     @ParameterizedTest
+    @NullSource
     @ValueSource(strings = {"weak", "weak123", "weak#123", "weak-list", "123456789"})
     void hashWeak(final String plainText) {
         assertThrows(BadRequestException.class, () -> this.passwordService.hash(plainText));

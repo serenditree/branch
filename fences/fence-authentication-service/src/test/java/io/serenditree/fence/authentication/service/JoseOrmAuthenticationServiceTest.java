@@ -10,6 +10,7 @@ import io.serenditree.root.test.extension.LogLevel;
 import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
 import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.NoResultException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -79,6 +80,16 @@ class JoseOrmAuthenticationServiceTest {
     }
 
     @Test
+    void authenticateSystemTest() {
+        final FencePrincipal client = new Principal(null, null, null, "system-token", null);
+        final FencePrincipal service = new Principal(0L, "branch-seed", null, null, null);
+        when(this.tokenService.authenticateSystem("system-token")).thenReturn(service);
+
+        assertSame(service, this.authenticationService.authenticateSystem(client));
+        verify(this.tokenService, never()).authenticate(any());
+    }
+
+    @Test
     void verifyTest() {
         when(this.oidcService.authenticate(this.verification)).thenReturn(SUBJECT);
         when(this.tokenService.buildToken(any())).thenReturn("verified-session-token");
@@ -124,9 +135,47 @@ class JoseOrmAuthenticationServiceTest {
         verifyNoInteractions(this.authenticationAwareService);
     }
 
+    @Test
+    void signInTest() {
+        when(this.authenticationAwareService.retrievePrincipalByUsername("test")).thenReturn(this.storedUser());
+        when(this.passwordService.verify("stored-hash", "password")).thenReturn(true);
+        when(this.tokenService.buildToken(any())).thenReturn("session-token");
+
+        FencePrincipal signedIn = this.authenticationService.signIn(this.clientUser("password"));
+
+        assertEquals(1L, signedIn.getId());
+        assertEquals("session-token", signedIn.getToken());
+    }
+
+    @Test
+    @LogLevel(LogLevels.SEVERE)
+    void signInWrongPasswordTest() {
+        when(this.authenticationAwareService.retrievePrincipalByUsername("test")).thenReturn(this.storedUser());
+        when(this.passwordService.verify("stored-hash", "wrong")).thenReturn(false);
+
+        assertNull(this.authenticationService.signIn(this.clientUser("wrong")));
+        verifyNoInteractions(this.tokenService);
+    }
+
+    @Test
+    void signInUnknownUsernameTest() {
+        when(this.authenticationAwareService.retrievePrincipalByUsername("test")).thenThrow(new NoResultException());
+
+        assertThrows(NoResultException.class, () -> this.authenticationService.signIn(this.clientUser("password")));
+        verifyNoInteractions(this.passwordService, this.tokenService);
+    }
+
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // SUB
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    private FencePrincipal storedUser() {
+        return new Principal(1L, "test", "stored-hash", null, null);
+    }
+
+    private FencePrincipal clientUser(final String password) {
+        return new Principal(null, "test", password, null, null);
+    }
 
     private void assertStatus(final Response.Status status) {
         WebApplicationException e = assertThrows(

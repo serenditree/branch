@@ -2,9 +2,7 @@ package io.serenditree.fence.model;
 
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.RoleType;
-import io.serenditree.root.util.maple.Maple;
 import jakarta.json.bind.annotation.JsonbTransient;
-import org.eclipse.microprofile.config.ConfigProvider;
 
 import javax.security.auth.Subject;
 import java.util.ArrayList;
@@ -14,10 +12,6 @@ import java.util.List;
  * Extension of {@link java.security.Principal} for usage in {@link FenceContext}.
  */
 public class Principal implements FencePrincipal {
-
-    private static final boolean LOG_PRETTY = ConfigProvider
-        .getConfig()
-        .getValue("serenditree.log.pretty", Boolean.class);
 
     private Long id;
 
@@ -128,9 +122,14 @@ public class Principal implements FencePrincipal {
         return this.username;
     }
 
+    /**
+     * Without password, token and email: principals end up in logs.
+     *
+     * @return ID, username and roles.
+     */
     @Override
     public String toString() {
-        return LOG_PRETTY ? Maple.prettyJson(this) : Maple.json(this);
+        return "Principal{id=" + this.id + ", username='" + this.username + "', roleTypes=" + this.roleTypes + "}";
     }
 
     @Override

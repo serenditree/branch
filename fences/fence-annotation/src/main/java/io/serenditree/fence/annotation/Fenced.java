@@ -10,7 +10,8 @@ import java.lang.annotation.*;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Interceptor binding for security interceptor.
+ * Interceptor binding for security interceptor. On a resource class, it applies to every resource method without its
+ * own {@link Fenced} or {@link Open}.
  */
 @Inherited
 @InterceptorBinding
@@ -19,7 +20,8 @@ import java.time.temporal.ChronoUnit;
 public @interface Fenced {
 
     /**
-     * Roles which are allowed to access the annotated resource.
+     * Roles which are allowed to access the annotated resource. Resources that allow {@link RoleType#SYSTEM} are for
+     * other services: they take system tokens only, all others session tokens only.
      *
      * @return Array of {@link RoleType}.
      */

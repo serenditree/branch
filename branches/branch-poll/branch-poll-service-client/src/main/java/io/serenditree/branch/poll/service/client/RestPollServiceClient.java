@@ -2,12 +2,15 @@ package io.serenditree.branch.poll.service.client;
 
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.poll.service.api.PollServiceClient;
+import io.serenditree.fence.authentication.service.api.TokenService;
 import io.serenditree.root.rest.client.AbstractClientRest;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.core.HttpHeaders;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST Poll client to interact with the poll service.
@@ -18,12 +21,18 @@ import java.util.List;
 public class RestPollServiceClient<T> extends AbstractClientRest<Poll> implements PollServiceClient {
 
     private final String endpoint;
+    private final String service;
+    private final TokenService tokenService;
 
     @Inject
     public RestPollServiceClient(
-        @ConfigProperty(name = "serenditree.endpoint.poll", defaultValue = "branch-poll:8080/api/v1") String endpoint
+        @ConfigProperty(name = "serenditree.endpoint.poll", defaultValue = "branch-poll:8080/api/v1") String endpoint,
+        @ConfigProperty(name = "serenditree.service") String service,
+        TokenService tokenService
     ) {
         this.endpoint = endpoint;
+        this.service = service;
+        this.tokenService = tokenService;
     }
 
     /**
@@ -38,12 +47,12 @@ public class RestPollServiceClient<T> extends AbstractClientRest<Poll> implement
     }
 
     /**
-     * Deletes all polls associated with the given seed.
+     * The internal poll endpoint takes system tokens only. A new one for each call.
      *
-     * @param seedId ID of the associated seed.
+     * @return Authorization header with a system token.
      */
     @Override
-    public void deleteBySeed(String seedId) {
-        this.delete(seedId, "http://" + this.endpoint + "/internal/poll/seed");
+    protected Map<String, Object> buildHeaders() {
+        return Map.of(HttpHeaders.AUTHORIZATION, this.tokenService.buildSystemToken(this.service));
     }
 }

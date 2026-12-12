@@ -2,6 +2,7 @@ package io.serenditree.fence.model;
 
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.RoleType;
+import io.serenditree.root.data.generic.model.entities.AbstractEntity;
 import jakarta.json.bind.annotation.JsonbTransient;
 
 import javax.security.auth.Subject;
@@ -11,7 +12,7 @@ import java.util.List;
 /**
  * Extension of {@link java.security.Principal} for usage in {@link FenceContext}.
  */
-public class Principal implements FencePrincipal {
+public class Principal extends AbstractEntity implements FencePrincipal {
 
     private Long id;
 
@@ -70,6 +71,7 @@ public class Principal implements FencePrincipal {
         this.username = username;
     }
 
+    @JsonbTransient
     public String getPassword() {
         return password;
     }
@@ -78,6 +80,7 @@ public class Principal implements FencePrincipal {
         this.password = password;
     }
 
+    @JsonbTransient
     public String getToken() {
         return token;
     }
@@ -86,6 +89,7 @@ public class Principal implements FencePrincipal {
         this.token = token;
     }
 
+    @JsonbTransient
     public String getEmail() {
         return email;
     }
@@ -120,16 +124,6 @@ public class Principal implements FencePrincipal {
     @JsonbTransient
     public String getName() {
         return this.username;
-    }
-
-    /**
-     * Without password, token and email: principals end up in logs.
-     *
-     * @return ID, username and roles.
-     */
-    @Override
-    public String toString() {
-        return "Principal{id=" + this.id + ", username='" + this.username + "', roleTypes=" + this.roleTypes + "}";
     }
 
     @Override

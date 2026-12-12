@@ -55,6 +55,8 @@ import java.util.function.Supplier;
 @ApplicationScoped
 public class JoseOidcService implements OidcService {
 
+    static final String OIDC_COUNTRY_CODE_SEPARATOR = "-";
+
     private static final String DISCOVERY_PATH = "/.well-known/openid-configuration";
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final int ALLOWED_CLOCK_SKEW_SECONDS = 30;
@@ -174,7 +176,7 @@ public class JoseOidcService implements OidcService {
             throw this.badGateway(country, "Token response without ID token.");
         }
 
-        return country + this.validate(country, provider, idToken, verification);
+        return country + OIDC_COUNTRY_CODE_SEPARATOR + this.validate(country, provider, idToken, verification);
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -13,6 +13,6 @@ class PrincipalTest {
         principal.addRole(RoleType.USER);
 
         // Principals end up in logs: no password, token or email.
-        assertEquals("Principal{id=1, username='name', roleTypes=[USER]}", principal.toString());
+        assertEquals("{\"id\":1,\"roleTypes\":[\"USER\"],\"username\":\"name\"}", principal.toString());
     }
 }

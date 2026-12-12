@@ -1,10 +1,13 @@
 package io.serenditree.fence.model;
 
+import io.serenditree.root.data.generic.model.entities.AbstractEntity;
+import jakarta.json.bind.annotation.JsonbTransient;
+
 /**
  * Result of the OIDC authorization code flow that the client ran with the ID provider of a country. The authorization
  * code can only be redeemed with the client secret and the PKCE code verifier, and only once.
  */
-public class Verification {
+public class Verification extends AbstractEntity {
 
     private String country;
     private String code;
@@ -31,6 +34,7 @@ public class Verification {
         this.country = country;
     }
 
+    @JsonbTransient
     public String getCode() {
         return code;
     }
@@ -39,6 +43,7 @@ public class Verification {
         this.code = code;
     }
 
+    @JsonbTransient
     public String getCodeVerifier() {
         return codeVerifier;
     }
@@ -55,17 +60,12 @@ public class Verification {
         this.redirectUri = redirectUri;
     }
 
+    @JsonbTransient
     public String getNonce() {
         return nonce;
     }
 
     public void setNonce(String nonce) {
         this.nonce = nonce;
-    }
-
-    @Override
-    public String toString() {
-        // Never log the code or the code verifier.
-        return "Verification{country='" + country + "', redirectUri='" + redirectUri + "'}";
     }
 }

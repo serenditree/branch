@@ -35,7 +35,10 @@ import java.net.InetSocketAddress;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
-import java.util.*;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -103,11 +106,13 @@ class JoseOidcServiceTest {
                 new JsonWebKeySet(signingKey).toJson(JsonWebKey.OutputControlLevel.PUBLIC_ONLY)
             )
         );
-        server.createContext("/token", exchange -> {
-            tokenRequest = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            tokenAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
-            respond(exchange, tokenStatus, tokenResponse);
-        });
+        server.createContext(
+            "/token", exchange -> {
+                tokenRequest = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                tokenAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
+                respond(exchange, tokenStatus, tokenResponse);
+            }
+        );
         server.start();
     }
 
@@ -126,8 +131,7 @@ class JoseOidcServiceTest {
             ),
             JsonbBuilder.create()
         );
-        this.respondWithIdToken(claims -> {
-        });
+        this.respondWithIdToken(_ -> {});
         tokenRequest = null;
         tokenAuthorization = null;
     }
@@ -155,7 +159,10 @@ class JoseOidcServiceTest {
 
     @Test
     void authenticateTest() {
-        assertEquals("at" + SUBJECT, this.oidcService.authenticate(this.verification("at")));
+        assertEquals(
+            "at" + JoseOidcService.OIDC_COUNTRY_CODE_SEPARATOR + SUBJECT,
+            this.oidcService.authenticate(this.verification("at"))
+        );
 
         assertTrue(tokenRequest.contains("grant_type=authorization_code"));
         assertTrue(tokenRequest.contains("code=code"));
@@ -175,7 +182,10 @@ class JoseOidcServiceTest {
             claims.setAudience(POST_CLIENT_ID);
         });
 
-        assertEquals("ch" + SUBJECT, this.oidcService.authenticate(this.verification("ch")));
+        assertEquals(
+            "ch" + JoseOidcService.OIDC_COUNTRY_CODE_SEPARATOR + SUBJECT,
+            this.oidcService.authenticate(this.verification("ch"))
+        );
         assertTrue(tokenRequest.contains("client_id=" + POST_CLIENT_ID));
         assertTrue(tokenRequest.contains("client_secret=" + POST_CLIENT_SECRET));
         assertNull(tokenAuthorization);
@@ -188,7 +198,10 @@ class JoseOidcServiceTest {
             claims.setStringClaim("azp", CLIENT_ID);
         });
 
-        assertEquals("at" + SUBJECT, this.oidcService.authenticate(this.verification("at")));
+        assertEquals(
+            "at" + JoseOidcService.OIDC_COUNTRY_CODE_SEPARATOR + SUBJECT,
+            this.oidcService.authenticate(this.verification("at"))
+        );
     }
 
     @Test

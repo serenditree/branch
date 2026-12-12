@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Annotation to set log levels during test execution.
  */
 @Retention(RetentionPolicy.RUNTIME)
-@Target({ElementType.METHOD})
+@Target({ElementType.TYPE, ElementType.METHOD})
 public @interface LogLevel {
     LogLevels value();
 }

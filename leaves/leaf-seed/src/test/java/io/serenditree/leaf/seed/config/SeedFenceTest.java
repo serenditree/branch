@@ -10,6 +10,9 @@ import io.serenditree.fence.model.FenceRecordAssertion;
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.FenceActionType;
 import io.serenditree.root.data.geo.model.LngLat;
+import io.serenditree.root.test.extension.LogLevel;
+import io.serenditree.root.test.extension.LogLevelExtension;
+import io.serenditree.root.test.extension.LogLevels;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -41,7 +44,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, LogLevelExtension.class})
+@LogLevel(LogLevels.INFO)
 class SeedFenceTest {
 
     private static final String SEED_ID = "seed";

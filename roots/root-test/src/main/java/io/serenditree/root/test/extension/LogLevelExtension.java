@@ -6,36 +6,40 @@ import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
-import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.logging.Level;
 
 
 /**
  * Sets log levels during test execution. Annotate test class with @ExtendWith(LogLevelExtension.class) and tests
- * with @{@link LogLevel}.
+ * or the test class with @{@link LogLevel}.
  */
 public class LogLevelExtension implements BeforeTestExecutionCallback, AfterTestExecutionCallback {
 
     private static final String LOG_LEVEL = "serenditree.log.level";
 
     /**
-     * Sets log levels during test execution if the annotation {@link LogLevel} is present.
+     * Sets log levels during test execution if the annotation {@link LogLevel} is present on the test method or class.
      *
      * @param extensionContext {@link ExtensionContext}
      */
     @Override
     public void beforeTestExecution(ExtensionContext extensionContext) {
-        Optional<Method> testMethod = extensionContext.getTestMethod();
-        if (testMethod.isPresent() && testMethod.get().isAnnotationPresent(LogLevel.class)) {
+        Optional<LogLevel> logLevel = extensionContext.getTestMethod()
+            .map(method -> method.getAnnotation(LogLevel.class))
+            .or(
+                () -> extensionContext
+                    .getTestClass()
+                    .map(testClass -> testClass.getAnnotation(LogLevel.class))
+            );
+        if (logLevel.isPresent()) {
             Logger rootLogger = LogContext.getLogContext().getLogger("");
             this.getStore(extensionContext).put(LOG_LEVEL, rootLogger.getLevel());
 
             rootLogger.setLevel(
                 Level.parse(
                     String.valueOf(
-                        testMethod.get()
-                            .getAnnotation(LogLevel.class)
+                        logLevel.get()
                             .value()
                             .getLevel()
                     )

@@ -15,6 +15,8 @@ public interface AbstractSeedRepository<E extends AbstractSeed> {
 
     List<E> retrieveByFilter(SeedFilter filter) throws IOException;
 
+    List<E> retrieveByUser(Long userId) throws IOException;
+
     List<String> retrieveTags(String name) throws IOException;
 
     FenceResponse water(String id) throws IOException;

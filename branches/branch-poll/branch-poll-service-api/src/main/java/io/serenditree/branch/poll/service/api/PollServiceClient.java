@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface PollServiceClient {
     List<Poll> create(List<Poll> polls);
+
+    String export(Long userId);
 }

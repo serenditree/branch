@@ -38,6 +38,12 @@ import java.util.Objects;
             "WHERE r." + FenceRecord.ENTITY_REFERENCE + " = :" + FenceRecord.ENTITY_REFERENCE,
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
 )
+@NamedQuery(
+    name = FenceRecord.RETRIEVE_BY_USER,
+    query = "SELECT r FROM FenceRecord r " +
+            "WHERE r." + FenceRecord.USER_REFERENCE + " = :" + FenceRecord.USER_REFERENCE + " " +
+            "ORDER BY r." + FenceRecord.ENTITY_REFERENCE + ", r." + FenceRecord.ACTION_REFERENCE
+)
 @NamedStatement(
     name = FenceRecord.DELETE_BY_ENTITY,
     statement = "DELETE FROM FenceRecord " +
@@ -62,6 +68,7 @@ public class FenceRecord extends AbstractEntity {
 
     public static final String RETRIEVE = "FenceRecord.retrieve";
     public static final String RETRIEVE_BY_ENTITY = "FenceRecord.retrieveByEntity";
+    public static final String RETRIEVE_BY_USER = "FenceRecord.retrieveByUser";
     public static final String DELETE_BY_ENTITY = "FenceRecord.deleteByEntity";
     public static final String DELETE_BY_USER = "FenceRecord.deleteByUser";
     public static final String DELETE_BY_EXPIRATION = "FenceRecord.deleteByExpiration";

@@ -19,8 +19,13 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith({MockitoExtension.class})
@@ -122,6 +127,121 @@ class OrmAuthorizationServiceTest {
     }
 
     /**
+     * The principal is the target: its own records are checked, and the path needs no ID.
+     */
+    @Test
+    void isAuthorizedActionBasedPrincipalTargetTest() throws NoSuchMethodException {
+        when(this.authenticatedUser.isInRole(any())).thenReturn(true);
+        when(this.authenticatedUser.getId()).thenReturn(42L);
+
+        when(this.fenced.actionBased()).thenReturn(true);
+        when(this.fenced.targetPrincipal()).thenReturn(true);
+        when(this.fenced.recordType()).thenReturn(FenceActionType.METHOD);
+        when(this.fenced.recordRequired()).thenReturn(false);
+        when(this.fenced.rolesAllowed()).thenReturn(new RoleType[]{RoleType.USER});
+
+        when(this.uriInfo.getPathParameters(anyBoolean())).thenReturn(this.parameters);
+
+        when(this.authorizationRepository.retrieveFenceRecords("42", "42", "export"))
+            .thenReturn(Collections.emptyList());
+
+        AuthorizationService authorizationService = new OrmAuthorizationService();
+        authorizationService.setAuthorizationRepository(this.authorizationRepository);
+
+        boolean authorized = authorizationService.isAuthorized(
+            this.authenticatedUser,
+            this.fenced,
+            Resource.class.getMethod("export"),
+            this.uriInfo,
+            this.containerRequestContext
+        );
+
+        assertTrue(authorized);
+    }
+
+    /**
+     * With the principal as target, an ID in the path is ambiguous and rejected.
+     */
+    @Test
+    void isAuthorizedActionBasedPrincipalTargetWithPathIdTest() {
+        when(this.authenticatedUser.isInRole(any())).thenReturn(true);
+
+        when(this.fenced.actionBased()).thenReturn(true);
+        when(this.fenced.targetPrincipal()).thenReturn(true);
+        when(this.fenced.recordType()).thenReturn(FenceActionType.METHOD);
+        when(this.fenced.rolesAllowed()).thenReturn(new RoleType[]{RoleType.USER});
+
+        when(this.parameters.getFirst("id")).thenReturn("1");
+        when(this.uriInfo.getPathParameters(anyBoolean())).thenReturn(this.parameters);
+
+        AuthorizationService authorizationService = new OrmAuthorizationService();
+        authorizationService.setAuthorizationRepository(this.authorizationRepository);
+
+        assertThrows(
+            SecurityException.class,
+            () -> authorizationService.isAuthorized(
+                this.authenticatedUser,
+                this.fenced,
+                this.getClass().getMethods()[0],
+                this.uriInfo,
+                this.containerRequestContext
+            )
+        );
+        verifyNoInteractions(this.authorizationRepository);
+    }
+
+    /**
+     * Without the principal as target, a path without ID is a misconfiguration and rejected.
+     */
+    @Test
+    void isAuthorizedActionBasedWithoutPathIdTest() {
+        when(this.authenticatedUser.isInRole(any())).thenReturn(true);
+
+        when(this.fenced.actionBased()).thenReturn(true);
+        when(this.fenced.recordType()).thenReturn(FenceActionType.CRUD);
+        when(this.fenced.rolesAllowed()).thenReturn(new RoleType[]{RoleType.USER});
+
+        when(this.uriInfo.getPathParameters(anyBoolean())).thenReturn(this.parameters);
+
+        AuthorizationService authorizationService = new OrmAuthorizationService();
+        authorizationService.setAuthorizationRepository(this.authorizationRepository);
+
+        assertThrows(
+            SecurityException.class,
+            () -> authorizationService.isAuthorized(
+                this.authenticatedUser,
+                this.fenced,
+                this.getClass().getMethods()[0],
+                this.uriInfo,
+                this.containerRequestContext
+            )
+        );
+        verifyNoInteractions(this.authorizationRepository);
+    }
+
+    /**
+     * Auth information is about the principal's own records only, whatever the request says.
+     */
+    @Test
+    void isAuthorizedAuthInformationOfPrincipalTest() {
+        when(this.authenticatedUser.getId()).thenReturn(42L);
+        lenient().when(this.parameters.getFirst("userId")).thenReturn("7");
+        when(this.parameters.getFirst("entityId")).thenReturn("seed");
+        when(this.parameters.getFirst("action")).thenReturn("water");
+        when(this.uriInfo.getPathParameters(anyBoolean())).thenReturn(this.parameters);
+
+        when(this.authorizationRepository.retrieveFenceRecords("42", "seed", "water"))
+            .thenReturn(Collections.emptyList());
+
+        AuthorizationService authorizationService = new OrmAuthorizationService();
+        authorizationService.setAuthorizationRepository(this.authorizationRepository);
+
+        assertTrue(authorizationService.isAuthorized(this.authenticatedUser, this.uriInfo));
+        verify(this.authorizationRepository).retrieveFenceRecords("42", "seed", "water");
+        verifyNoMoreInteractions(this.authorizationRepository);
+    }
+
+    /**
      * Users are not authorized because they are not in the required role.
      */
     @Test
@@ -142,5 +262,18 @@ class OrmAuthorizationServiceTest {
         );
 
         assertFalse(authorized);
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // UTIL
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * Records of type METHOD are named after the resource method.
+     */
+    static class Resource {
+        public void export() {
+            // Only its name is used.
+        }
     }
 }

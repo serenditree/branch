@@ -1,4 +1,4 @@
-package io.serenditree.leaf.poll.config;
+package io.serenditree.branch.poll.fence;
 
 import io.quarkus.logging.Log;
 import io.serenditree.branch.poll.model.entities.Poll;

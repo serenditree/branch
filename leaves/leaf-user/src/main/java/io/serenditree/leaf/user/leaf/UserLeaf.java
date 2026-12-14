@@ -1,5 +1,6 @@
 package io.serenditree.leaf.user.leaf;
 
+import io.serenditree.branch.user.model.transfer.ExportArchive;
 import io.serenditree.branch.user.service.api.UserService;
 import io.serenditree.fence.AbstractFenceEndpoint;
 import io.serenditree.fence.annotation.*;
@@ -17,6 +18,7 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 @Path("user")
@@ -115,12 +117,34 @@ public class UserLeaf extends AbstractFenceEndpoint {
         );
     }
 
+    @GET
+    @Path("export/zip")
+    @Produces(ExportArchive.MEDIA_TYPE)
+    @Fenced(
+        rolesAllowed = {RoleType.USER},
+        actionBased = true,
+        targetPrincipal = true,
+        recordRequired = false,
+        createOrDeleteRecord = true,
+        expirationTime = 7,
+        expirationUnit = ChronoUnit.DAYS
+    )
+    public Response export() {
+
+        return this.buildDownloadResponse(
+            this.userService.export(this.getPrincipal().getId()),
+            Objects::nonNull,
+            ExportArchive::filename,
+            Response.Status.NOT_FOUND
+        );
+    }
+
     @DELETE
-    @Path("{id}/{includeContributions}")
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(
         rolesAllowed = {RoleType.USER},
         actionBased = true,
+        targetPrincipal = true,
         recordRequired = true,
         recordType = FenceActionType.CRUD,
         createOrDeleteRecord = true
@@ -128,9 +152,9 @@ public class UserLeaf extends AbstractFenceEndpoint {
     @Cleanup
     @Transactional
     public Response delete(
-        final @PathParam("id") Long id,
-        final @PathParam("includeContributions") boolean includeContributions
+        final @QueryParam("includeContributions") @DefaultValue("false") boolean includeContributions
     ) {
+        final Long id = this.getPrincipal().getId();
 
         return this.buildFenceResponse(
             this.userService.delete(id, includeContributions),

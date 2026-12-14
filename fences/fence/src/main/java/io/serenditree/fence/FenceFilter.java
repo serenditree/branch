@@ -55,11 +55,6 @@ public class FenceFilter implements ContainerRequestFilter {
      */
     private static final String AUTH_INFORMATION = "retrieveAuthInformation";
 
-    /**
-     * Path parameter of {@link AbstractFenceEndpoint#retrieveAuthInformation} with the user ID.
-     */
-    private static final String AUTH_INFORMATION_USER_ID = "userId";
-
     private final Provider<AuthenticationService> authenticationService;
     private final Provider<AuthorizationService> authorizationService;
     private final Provider<Event<io.serenditree.fence.model.FenceContext>> authenticationEvent;
@@ -205,15 +200,7 @@ public class FenceFilter implements ContainerRequestFilter {
         boolean authorized = false;
 
         if (this.isAuthInformationRequest()) {
-            // Only about the caller's own records: others could reveal who voted on a poll or owns an anonymous seed.
-            final String userId = containerRequestContext
-                .getUriInfo()
-                .getPathParameters(true)
-                .getFirst(AUTH_INFORMATION_USER_ID);
-            if (
-                String.valueOf(authenticatedUser.getId()).equals(userId) &&
-                this.authorizationService.get().isAuthorized(containerRequestContext.getUriInfo())
-            ) {
+            if (this.authorizationService.get().isAuthorized(authenticatedUser, containerRequestContext.getUriInfo())) {
                 this.abortWith(
                     containerRequestContext,
                     Response.Status.OK,

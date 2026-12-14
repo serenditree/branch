@@ -1,4 +1,4 @@
-package io.serenditree.leaf.seed.config;
+package io.serenditree.branch.seed.fence;
 
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.seed.model.entities.Garden;

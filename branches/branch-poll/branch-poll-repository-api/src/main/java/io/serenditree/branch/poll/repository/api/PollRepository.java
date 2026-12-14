@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface PollRepository extends PanacheRepository<Poll> {
     List<Poll> retrieveBySeed(String seedId);
 
+    List<Poll> retrieveByUser(Long userId);
+
     FenceResponse vote(UUID pollId, Long optionId);
 
     Integer deleteBySeed(String seedId);

@@ -50,6 +50,17 @@ public class OrmPollService implements PollService {
     }
 
     /**
+     * Retrieves all polls of a user.
+     *
+     * @param userId ID of the user.
+     * @return Polls the user created.
+     */
+    @Override
+    public List<Poll> retrieveByUser(Long userId) {
+        return this.pollRepository.retrieveByUser(userId);
+    }
+
+    /**
      * Increments the vote count for the given option of the given poll.
      *
      * @param pollId   Poll

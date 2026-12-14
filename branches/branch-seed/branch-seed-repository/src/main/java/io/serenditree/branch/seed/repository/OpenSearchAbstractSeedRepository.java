@@ -20,10 +20,7 @@ import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.*;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 import org.opensearch.client.opensearch._types.query_dsl.*;
-import org.opensearch.client.opensearch.core.DeleteByQueryResponse;
-import org.opensearch.client.opensearch.core.DeleteResponse;
-import org.opensearch.client.opensearch.core.GetResponse;
-import org.opensearch.client.opensearch.core.SearchRequest;
+import org.opensearch.client.opensearch.core.*;
 import org.opensearch.client.opensearch.core.search.Hit;
 
 import java.io.IOException;
@@ -41,11 +38,13 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     private static final String TAGS_NGRAM = "%s.ngram".formatted(AbstractSeed.FIELD_TAGS);
     private static final String TAGS_UNIQUE_AGGREGATION = "unique_tags";
     private static final int DELETE_BY_USER_ATTEMPTS = 3;
+    private static final int RETRIEVE_BY_USER_PAGE_SIZE = 500;
 
     private OpenSearchClient client;
 
     /**
      * Persists the provided entity.
+     *
      * @param seed Entity with ID already set.
      */
     @Override
@@ -60,6 +59,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
 
     /**
      * Retrieves an entity by ID.
+     *
      * @param id ID of the entity to retrieve.
      * @return {@link AbstractSeed} or null.
      */
@@ -83,6 +83,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     /**
      * Retrieves entities by the evaluation of a filter of type {@link SeedFilter}. Filter and sorting information is
      * translated into a search request.
+     *
      * @param filter Filter definition.
      * @return Filtered list of entities.
      */
@@ -138,7 +139,55 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     }
 
     /**
+     * Retrieves all entities of a user.
+     *
+     * @param userId ID of the user.
+     * @return All entities of the user, oldest first.
+     */
+    @Override
+    public List<T> retrieveByUser(final Long userId) throws IOException {
+        final Query query = this.getTermFilter(AbstractSeed.FIELD_USER_ID, FieldValue.of(userId));
+        final List<SortOptions> sortOptions = List.of(
+            SortOptions.of(sort -> sort.field(field -> field.field(AbstractSeed.FIELD_CREATED).order(SortOrder.Asc))),
+            SortOptions.of(sort -> sort.field(field -> field.field(AbstractSeed.FIELD_ID).order(SortOrder.Asc)))
+        );
+
+        final List<T> entities = new ArrayList<>();
+        List<FieldValue> searchAfter = List.of();
+        boolean more;
+
+        do {
+            final List<FieldValue> after = searchAfter;
+            final SearchResponse<T> response = this.client.search(
+                search -> {
+                    search
+                        .index(this.getIndex())
+                        .query(query)
+                        .sort(sortOptions)
+                        .size(RETRIEVE_BY_USER_PAGE_SIZE);
+                    if (!after.isEmpty()) {
+                        search.searchAfter(after);
+                    }
+                    return search;
+                },
+                this.getEntityType()
+            );
+
+            final List<Hit<T>> hits = response.hits().hits();
+            hits.forEach(hit -> entities.add(hit.source()));
+            more = hits.size() == RETRIEVE_BY_USER_PAGE_SIZE;
+
+            if (more) {
+                searchAfter = hits.getLast().sort();
+            }
+        } while (more);
+
+        return entities;
+    }
+
+    /**
      * Retrieves the top ten existing tags by partial matching sorted by document count.
+     *
      * @param ngram Partial name of a tag.
      * @return List of unique tags.
      */

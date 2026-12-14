@@ -14,6 +14,8 @@ public interface GardenService {
 
     List<Garden> retrieveByFilter(SeedFilter filter);
 
+    List<Garden> retrieveByUser(Long userId);
+
     List<String> retrieveTags(String name);
 
     FenceResponse water(String id) throws IOException;

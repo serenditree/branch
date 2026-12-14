@@ -2,12 +2,13 @@ package io.serenditree.fence.model;
 
 import io.serenditree.fence.model.api.fluent.*;
 import io.serenditree.fence.model.enums.FenceActionType;
+import io.serenditree.root.data.generic.model.entities.AbstractEntity;
 import org.apache.commons.lang3.StringUtils;
 
 /**
  * Class that encapsulates security information for assertion against available {@link FenceRecord}s
  */
-public class FenceRecordAssertion {
+public class FenceRecordAssertion extends AbstractEntity {
     private final String userId;
     private final String entityId;
     private final FenceActionType actionType;
@@ -76,15 +77,6 @@ public class FenceRecordAssertion {
 
     public int getRecordCount() {
         return recordCount;
-    }
-
-    @Override
-    public String toString() {
-        return "{userId: \"" + userId +
-               "\", entityId: \"" + entityId +
-               "\", action: \"" + actionType +
-               "\", recordRequired. " + recordRequired +
-               ", recordCount: " + recordCount + "}";
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -33,6 +33,13 @@ public abstract class AbstractClientRest<T> {
             .post(Entity.json(request), new GenericType<List<T>>() {});
     }
 
+    protected String getJson(String target) {
+
+        return this
+            .request(this.client.target(target), MediaType.APPLICATION_JSON_TYPE)
+            .get(String.class);
+    }
+
     protected Map<String, Object> buildHeaders() {
         return Map.of();
     }

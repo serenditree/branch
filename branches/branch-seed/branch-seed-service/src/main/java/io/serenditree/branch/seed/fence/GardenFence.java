@@ -1,4 +1,4 @@
-package io.serenditree.leaf.seed.config;
+package io.serenditree.branch.seed.fence;
 
 import io.quarkus.logging.Log;
 import io.serenditree.branch.seed.model.entities.Garden;

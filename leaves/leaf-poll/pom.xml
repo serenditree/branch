@@ -18,16 +18,6 @@
       <artifactId>branch-poll-service</artifactId>
       <version>1.0.0</version>
     </dependency>
-    <dependency>
-      <groupId>io.serenditree</groupId>
-      <artifactId>root-rest</artifactId>
-      <version>1.0.0</version>
-    </dependency>
-    <dependency>
-      <groupId>io.serenditree</groupId>
-      <artifactId>fence</artifactId>
-      <version>1.0.0</version>
-    </dependency>
   </dependencies>
 
   <build>

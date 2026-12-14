@@ -40,6 +40,20 @@ public class OrmPollRepository implements PollRepository {
     }
 
     /**
+     * Retrieves all polls of a user.
+     *
+     * @param userId ID of the user.
+     * @return Polls the user created, oldest first.
+     */
+    @Override
+    public List<Poll> retrieveByUser(Long userId) {
+
+        return this.getEntityManager().createNamedQuery(Poll.RETRIEVE_BY_USER, Poll.class)
+            .setParameter(Poll.USER_REFERENCE, userId)
+            .getResultList();
+    }
+
+    /**
      * Increments the vote count for the given option of the given poll. The fence checks the poll ID, so the option
      * must belong to that poll.
      *

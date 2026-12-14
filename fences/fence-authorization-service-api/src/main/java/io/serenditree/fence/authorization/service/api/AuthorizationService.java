@@ -16,7 +16,7 @@ public interface AuthorizationService {
                          UriInfo uriInfo,
                          ContainerRequestContext containerRequestContext);
 
-    boolean isAuthorized(UriInfo uriInfo);
+    boolean isAuthorized(FencePrincipal authenticatedUser, UriInfo uriInfo);
 
     void assertThat(FenceRecordAssertion fenceRecordAssertion);
 

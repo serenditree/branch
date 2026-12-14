@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Endpoints for other services only.
@@ -51,18 +52,21 @@ public class PollLeafInternal extends AbstractFenceEndpoint {
         );
     }
 
-    @DELETE
-    @Path("seed/{id}")
+    /**
+     * Retrieves all polls of a user for the data export of the user service.
+     *
+     * @param userId ID of the user.
+     * @return All polls of the user, possibly none.
+     */
+    @GET
+    @Path("export/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Transactional
-    public Response deleteBySeed(@PathParam("id") String seedId) {
+    public Response export(@PathParam("id") Long userId) {
 
-        return this.buildFenceResponse(
-            this.pollService.deleteBySeed(seedId),
-            result -> result > 0,
-            seedId,
-            Response.Status.ACCEPTED,
-            Response.Status.NOT_FOUND
+        return this.buildResponse(
+            this.pollService.retrieveByUser(userId),
+            Objects::nonNull,
+            Response.Status.INTERNAL_SERVER_ERROR
         );
     }
 }

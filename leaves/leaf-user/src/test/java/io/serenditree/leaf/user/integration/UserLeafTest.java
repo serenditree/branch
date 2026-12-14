@@ -18,7 +18,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
@@ -295,29 +302,78 @@ class UserLeafTest {
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // EXPORT
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    @Order(5)
+    void export() throws IOException {
+        final byte[] archive = given()
+            .header(fenceHeader)
+            .when()
+            .get("export/zip")
+            .then()
+            .statusCode(Status.OK.getStatusCode())
+            .contentType("application/zip")
+            .header(HttpHeaders.CACHE_CONTROL, containsString("no-store"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, startsWith("attachment"))
+            .extract()
+            .asByteArray();
+
+        final Map<String, String> files = new HashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                files.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        assertThat(files.keySet(), containsInAnyOrder("user.json", "seeds.json", "gardens.json", "polls.json"));
+        assertThat(files.get("user.json"), containsString(USERNAME));
+        assertThat(files.get("user.json"), not(containsString("password")));
+        assertThat(files.get("seeds.json"), equalTo("[]"));
+
+        // Once a week.
+        given()
+            .header(fenceHeader)
+            .when()
+            .get("export/zip")
+            .then()
+            .statusCode(Status.FORBIDDEN.getStatusCode());
+    }
+
+    @Test
+    @Order(5)
+    void exportUnauthorized() {
+        given()
+            .header(Authenticator.NOOP_HEADER)
+            .when()
+            .get("export/zip")
+            .then()
+            .statusCode(Status.UNAUTHORIZED.getStatusCode());
+    }
+
+    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // DELETE
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     @ParameterizedTest
     @MethodSource("deleteSource")
     @Order(6)
-    void delete(Header header, Long id, Status expectedStatus) {
+    void delete(Header header, Status expectedStatus) {
         given()
             .header(header)
-            .pathParam("id", id)
-            .pathParam("includeContributions", false)
+            .queryParam("includeContributions", false)
             .when()
-            .delete("{id}/{includeContributions}")
+            .delete()
             .then()
             .statusCode(expectedStatus.getStatusCode());
     }
 
     static Stream<Arguments> deleteSource() {
         return Stream.of(
-            Arguments.of(Authenticator.NOOP_HEADER, userId, Status.UNAUTHORIZED),
-            Arguments.of(fenceHeader, userId + 1, Status.FORBIDDEN),
-            Arguments.of(fenceHeader, userId, Status.OK),
-            Arguments.of(fenceHeader, userId, Status.FORBIDDEN)
+            Arguments.of(Authenticator.NOOP_HEADER, Status.UNAUTHORIZED),
+            Arguments.of(fenceHeader, Status.OK),
+            // The CRUD record of the sign-up is gone, although the token is still valid.
+            Arguments.of(fenceHeader, Status.FORBIDDEN)
         );
     }
 }

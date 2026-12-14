@@ -90,6 +90,16 @@ public class OpenSearchSeedService implements SeedService {
     }
 
     @Override
+    public List<Seed> retrieveByUser(Long userId) {
+        try {
+            return this.seedRepository.retrieveByUser(userId);
+        } catch (IOException e) {
+            Log.errorv(e, "Error during seed-retrieval by user {0}.", userId);
+            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
+        }
+    }
+
+    @Override
     public List<String> retrieveTags(String name) {
         try {
             // TODO the lowercase filter of the standard analyzer should take care of that.

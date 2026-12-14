@@ -89,10 +89,7 @@ public class OrmAuthorizationService implements AuthorizationService {
                 action = fenced.recordType().name();
             }
 
-            String targetId = uriInfo.getPathParameters(true).getFirst("id");
-            if (targetId == null) {
-                throw new SecurityException("Action based authorization requires id information in path.");
-            }
+            final String targetId = this.getTargetId(authenticatedUser, fenced, uriInfo);
 
             authorized = this.isAuthorizedAssertion(
                 authenticatedUser.getId().toString(),
@@ -107,20 +104,20 @@ public class OrmAuthorizationService implements AuthorizationService {
     }
 
     /**
-     * Method to check authorization without touching the target resource. Don't use it for real authorization checks!
-     * ID is not verified.
+     * Method to check authorization without touching the target resource, e.g. to show whether the user can still
+     * water a seed. Only the user's own records are checked.
      *
-     * @param uriInfo Needed for the extraction of the values annotated with {@link jakarta.ws.rs.PathParam}.
-     * @return Boolean flag that indicates whether a user is authorized to access a certain resource.
-     * @apiNote Don't use it for real authorization checks! ID is not verified.
+     * @param authenticatedUser Authenticated user whose records are checked.
+     * @param uriInfo           Needed for the extraction of the path parameters {@code entityId} and {@code action}.
+     * @return Boolean flag that indicates whether a user is authorized to update a certain resource.
      */
     @Override
-    public boolean isAuthorized(UriInfo uriInfo) {
+    public boolean isAuthorized(FencePrincipal authenticatedUser, UriInfo uriInfo) {
         Log.debug("Simulating authorization...");
         MultivaluedMap<String, String> params = uriInfo.getPathParameters(true);
 
         return this.isAuthorizedAssertion(
-            params.getFirst("userId"),
+            authenticatedUser.getId().toString(),
             params.getFirst("entityId"),
             params.getFirst("action"),
             false,
@@ -215,6 +212,34 @@ public class OrmAuthorizationService implements AuthorizationService {
             fenceRecordAssertion.isRecordRequired(),
             fenceRecordAssertion.getRecordCount()
         );
+    }
+
+    /**
+     * Returns the ID of the target of an action based authorization: the principal if {@link Fenced#targetPrincipal()}
+     * is set, otherwise the path parameter {@code id}.
+     *
+     * @param authenticatedUser Authenticated user who claims authorization.
+     * @param fenced            Information about the resource the user claims to be authorized for.
+     * @param uriInfo           Needed for the extraction of the path parameter {@code id}.
+     * @return ID of the target.
+     * @throws SecurityException if the target is not defined unambiguously.
+     */
+    private String getTargetId(final FencePrincipal authenticatedUser, final Fenced fenced, final UriInfo uriInfo) {
+        final String pathId = uriInfo.getPathParameters(true).getFirst("id");
+        final String targetId;
+
+        if (fenced.targetPrincipal()) {
+            if (pathId != null) {
+                throw new SecurityException("Action based authorization with principal target forbids id in path.");
+            }
+            targetId = authenticatedUser.getId().toString();
+        } else if (pathId != null) {
+            targetId = pathId;
+        } else {
+            throw new SecurityException("Action based authorization requires id information in path.");
+        }
+
+        return targetId;
     }
 
     /**

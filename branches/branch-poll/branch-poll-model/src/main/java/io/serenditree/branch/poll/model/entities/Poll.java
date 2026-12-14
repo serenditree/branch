@@ -15,7 +15,8 @@ import java.util.UUID;
 @Entity
 @Table(
     indexes = {
-        @Index(name = Poll.SEED_REFERENCE, columnList = Poll.SEED_REFERENCE)
+        @Index(name = Poll.SEED_REFERENCE, columnList = Poll.SEED_REFERENCE),
+        @Index(name = Poll.USER_REFERENCE, columnList = Poll.USER_REFERENCE)
     }
 )
 @NamedQuery(
@@ -24,6 +25,13 @@ import java.util.UUID;
             "FROM Poll p " +
             "WHERE p.seedId = :" + Poll.SEED_REFERENCE,
     hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
+)
+@NamedQuery(
+    name = Poll.RETRIEVE_BY_USER,
+    query = "SELECT p " +
+            "FROM Poll p " +
+            "WHERE p.userId = :" + Poll.USER_REFERENCE + " " +
+            "ORDER BY p.created"
 )
 @NamedStatement(
     name = Poll.VOTE,
@@ -50,6 +58,7 @@ public class Poll extends AbstractTimestampedFenceEntity<UUID> implements FenceE
     public static final String OPTION_REFERENCE = "optionId";
 
     public static final String RETRIEVE_BY_SEED = "Poll.retrieveBySeed";
+    public static final String RETRIEVE_BY_USER = "Poll.retrieveByUser";
     public static final String VOTE = "Poll.vote";
     public static final String DELETE_BY_SEED = "Poll.deleteBySeed";
     public static final String DELETE_BY_USER = "Poll.deleteByUser";

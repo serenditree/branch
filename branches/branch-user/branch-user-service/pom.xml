@@ -23,5 +23,15 @@
       <artifactId>branch-user-repository</artifactId>
       <version>1.0.0</version>
     </dependency>
+    <dependency>
+      <groupId>io.serenditree</groupId>
+      <artifactId>branch-seed-service-client</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>io.serenditree</groupId>
+      <artifactId>branch-poll-service-client</artifactId>
+      <version>1.0.0</version>
+    </dependency>
   </dependencies>
 </project>

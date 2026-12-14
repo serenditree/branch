@@ -1,8 +1,8 @@
 package io.serenditree.root.rest.transfer;
 
-import io.serenditree.root.util.maple.Maple;
+import io.serenditree.root.data.generic.model.entities.AbstractEntity;
 
-public class ApiResponse {
+public class ApiResponse extends AbstractEntity {
 
     private String message;
 
@@ -16,10 +16,5 @@ public class ApiResponse {
 
     public void setMessage(String message) {
         this.message = message;
-    }
-
-    @Override
-    public String toString() {
-        return Maple.json(this);
     }
 }

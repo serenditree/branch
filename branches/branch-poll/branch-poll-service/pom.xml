@@ -30,7 +30,7 @@
     </dependency>
     <dependency>
       <groupId>io.serenditree</groupId>
-      <artifactId>fence-authentication-service</artifactId>
+      <artifactId>fence</artifactId>
       <version>1.0.0</version>
     </dependency>
     <dependency>

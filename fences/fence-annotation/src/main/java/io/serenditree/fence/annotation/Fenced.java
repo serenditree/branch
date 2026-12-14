@@ -45,6 +45,14 @@ public @interface Fenced {
     boolean actionBased() default false;
 
     /**
+     * Makes the principal the target of the action based authorization, for actions on the user's own data.
+     *
+     * @return Flag to indicate that the principal is the target.
+     */
+    @Nonbinding
+    boolean targetPrincipal() default false;
+
+    /**
      * Triggers the record interceptor.
      *
      * @return Flag which indicates if a record should be created or deleted.

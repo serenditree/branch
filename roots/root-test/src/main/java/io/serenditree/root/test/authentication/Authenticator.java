@@ -12,7 +12,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.lang3.StringUtils;
 
-import java.util.Map;
 import java.util.UUID;
 
 public class Authenticator {
@@ -48,8 +47,8 @@ public class Authenticator {
     }
 
     public static void cleanup(FencePrincipal principal) {
-        try (Response response = CLIENT.target("http://localhost:8081/api/v1/user/{id}/{includeContributions}")
-            .resolveTemplates(Map.of("id", principal.getId(), "includeContributions", false))
+        try (Response response = CLIENT.target("http://localhost:8081/api/v1/user")
+            .queryParam("includeContributions", false)
             .request()
             .header(HttpHeaders.AUTHORIZATION, principal.getToken())
             .delete()) {

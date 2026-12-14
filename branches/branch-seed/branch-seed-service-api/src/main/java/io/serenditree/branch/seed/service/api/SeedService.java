@@ -13,6 +13,8 @@ public interface SeedService {
 
     List<Seed> retrieveByFilter(SeedFilter filter);
 
+    List<Seed> retrieveByUser(Long userId);
+
     List<String> retrieveTags(String name);
 
     FenceResponse water(String id);

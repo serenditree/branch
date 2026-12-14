@@ -59,6 +59,16 @@ public class OpenSearchGardenService implements GardenService {
     }
 
     @Override
+    public List<Garden> retrieveByUser(Long userId) {
+        try {
+            return this.gardenRepository.retrieveByUser(userId);
+        } catch (IOException e) {
+            Log.errorv(e, "Error during garden-retrieval by user {0}.", userId);
+            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
+        }
+    }
+
+    @Override
     public List<String> retrieveTags(String name) {
         try {
             return this.gardenRepository.retrieveTags(name);

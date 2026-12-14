@@ -17,6 +17,7 @@
     <module>branch-seed-repository-api</module>
     <module>branch-seed-repository</module>
     <module>branch-seed-service-api</module>
+    <module>branch-seed-service-client</module>
     <module>branch-seed-service</module>
   </modules>
 </project>

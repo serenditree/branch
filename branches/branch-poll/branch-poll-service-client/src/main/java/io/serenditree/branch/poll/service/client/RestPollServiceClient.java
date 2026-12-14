@@ -47,6 +47,17 @@ public class RestPollServiceClient<T> extends AbstractClientRest<Poll> implement
     }
 
     /**
+     * Retrieves all polls of a user for a data export.
+     *
+     * @param userId ID of the user.
+     * @return JSON array of polls, as the poll service sends it.
+     */
+    @Override
+    public String export(Long userId) {
+        return this.getJson("http://" + this.endpoint + "/internal/poll/export/" + userId);
+    }
+
+    /**
      * The internal poll endpoint takes system tokens only. A new one for each call.
      *
      * @return Authorization header with a system token.

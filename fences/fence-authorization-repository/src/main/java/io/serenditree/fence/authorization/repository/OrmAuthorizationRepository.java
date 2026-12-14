@@ -69,6 +69,20 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     }
 
     /**
+     * Retrieves all {@link FenceRecord}s of the given user.
+     *
+     * @param userId ID of the user.
+     * @return List of {@link FenceRecord}s.
+     */
+    @Override
+    public List<FenceRecord> retrieveFenceRecordsByUser(Long userId) {
+        return this.getEntityManager()
+            .createNamedQuery(FenceRecord.RETRIEVE_BY_USER, FenceRecord.class)
+            .setParameter(FenceRecord.USER_REFERENCE, userId)
+            .getResultList();
+    }
+
+    /**
      * Cascades deletion to {@link FenceRecord}s.
      *
      * @param entityId ID of the entity to delete.

@@ -18,6 +18,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.Collection;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public abstract class AbstractFenceEndpoint {
@@ -65,12 +66,11 @@ public abstract class AbstractFenceEndpoint {
     }
 
     @GET
-    @Path("auth/{userId}/{entityId}/{action}")
+    @Path("auth/{entityId}/{action}")
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(rolesAllowed = {RoleType.USER})
     public Response retrieveAuthInformation(
-        @PathParam("userId") Long userId,
-        @PathParam("entityId") Long entityId,
+        @PathParam("entityId") String entityId,
         @PathParam("action") String action
     ) {
         Log.error("Retrieval of auth information not handled in filter");
@@ -214,6 +214,43 @@ public abstract class AbstractFenceEndpoint {
      */
     protected <E> Response buildResponse(E result, Predicate<E> predicate, Response.Status error) {
         return this.buildResponse(result, predicate, Response.Status.OK, error);
+    }
+
+    /**
+     * Tests results from services and builds a {@link Response} for a file to download, which neither the browser nor
+     * a proxy may store. The success status code is always 200 (OK).
+     *
+     * @param result    Result from service.
+     * @param predicate Predicate for testing the result.
+     * @param filename  Function for the suggested filename of a successful result.
+     * @param error     {@link Response.Status} after failed test.
+     * @param <E>       Type of the results from services.
+     * @return {@link Response} with response entity, {@code Cache-Control: private, no-store} and, after a successful
+     * test, {@code Content-Disposition: attachment}.
+     */
+    protected <E> Response buildDownloadResponse(
+        E result,
+        Predicate<E> predicate,
+        Function<E, String> filename,
+        Response.Status error
+    ) {
+        final CacheControl noStore = new CacheControl();
+        noStore.setPrivate(true);
+        noStore.setNoStore(true);
+        noStore.setNoTransform(false);
+
+        final Response.ResponseBuilder responseBuilder = this
+            .buildResponseBuilder(result, predicate, Response.Status.OK, error)
+            .cacheControl(noStore);
+
+        if (predicate.test(result)) {
+            responseBuilder.header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + filename.apply(result) + "\""
+            );
+        }
+
+        return responseBuilder.build();
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

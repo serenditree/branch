@@ -13,6 +13,8 @@ public interface AuthorizationRepository extends PanacheRepository<FenceRecord> 
 
     List<FenceRecord> retrieveFenceRecordsByEntity(String entityId);
 
+    List<FenceRecord> retrieveFenceRecordsByUser(Long userId);
+
     int deleteFenceRecordsByEntity(String entityId);
 
     int deleteFenceRecordsByUser(String userId);

@@ -11,9 +11,6 @@ serenditree:
     user:
       user: ~
       password: ~
-    seed:
-      user: ~
-      password: ~
   seed:
     retention: 21
 quarkus:

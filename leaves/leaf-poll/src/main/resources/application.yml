@@ -11,9 +11,6 @@ serenditree:
     user:
       user: ~
       password: ~
-    seed:
-      user: ~
-      password: ~
 quarkus:
   application:
     name: branch-poll

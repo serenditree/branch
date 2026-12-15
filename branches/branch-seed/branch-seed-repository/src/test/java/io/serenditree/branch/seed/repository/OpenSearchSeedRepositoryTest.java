@@ -1,5 +1,8 @@
 package io.serenditree.branch.seed.repository;
 
+import io.serenditree.root.test.extension.LogLevel;
+import io.serenditree.root.test.extension.LogLevelExtension;
+import io.serenditree.root.test.extension.LogLevels;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,13 +24,9 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, LogLevelExtension.class})
 class OpenSearchSeedRepositoryTest {
 
     static {
@@ -92,6 +91,7 @@ class OpenSearchSeedRepositoryTest {
     }
 
     @Test
+    @LogLevel(LogLevels.SEVERE)
     void deleteByUserPersistentConflictTest() throws IOException {
         final DeleteByQueryResponse response = this.buildResponse(0L, 1L);
         when(this.client.deleteByQuery(any(DeleteByQueryRequest.class))).thenReturn(response);

@@ -7,6 +7,7 @@ import io.serenditree.fence.model.FenceRecord;
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.FenceActionType;
 import io.serenditree.fence.model.enums.RoleType;
+import io.serenditree.root.util.oak.OakDate;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.UriInfo;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Method;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
@@ -242,6 +245,31 @@ class OrmAuthorizationServiceTest {
     }
 
     /**
+     * Authorized because fewer active records than allowed are present.
+     */
+    @Test
+    void isAuthorizedActionBasedRecordCountBelowLimitTest() throws NoSuchMethodException {
+        final List<FenceRecord> records = List.of(
+            this.buildFenceRecord(OakDate.now().plusDays(1))
+        );
+
+        assertTrue(this.isAuthorizedWithRecordCount(2, records));
+    }
+
+    /**
+     * Not authorized because as many active records as allowed are present.
+     */
+    @Test
+    void isNotAuthorizedActionBasedRecordCountAtLimitTest() throws NoSuchMethodException {
+        final List<FenceRecord> records = List.of(
+            this.buildFenceRecord(OakDate.now().plusDays(1)),
+            this.buildFenceRecord(null)
+        );
+
+        assertFalse(this.isAuthorizedWithRecordCount(2, records));
+    }
+
+    /**
      * Users are not authorized because they are not in the required role.
      */
     @Test
@@ -269,10 +297,62 @@ class OrmAuthorizationServiceTest {
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     /**
+     * Runs an action based authorization of {@code Resource#water} against the given records, with the absence of
+     * records required and fewer than {@code recordCount} active ones allowed.
+     *
+     * @param recordCount Number of active records allowed.
+     * @param records     Active records found by the repository.
+     * @return Result of the authorization.
+     */
+    private boolean isAuthorizedWithRecordCount(final int recordCount, final List<FenceRecord> records)
+        throws NoSuchMethodException {
+        final Method water = Resource.class.getMethod("water");
+
+        when(this.authenticatedUser.isInRole(any())).thenReturn(true);
+        when(this.authenticatedUser.getId()).thenReturn(42L);
+
+        when(this.fenced.actionBased()).thenReturn(true);
+        when(this.fenced.recordType()).thenReturn(FenceActionType.METHOD);
+        when(this.fenced.recordRequired()).thenReturn(false);
+        when(this.fenced.recordCount()).thenReturn(recordCount);
+        when(this.fenced.rolesAllowed()).thenReturn(new RoleType[]{RoleType.USER});
+
+        when(this.parameters.getFirst("id")).thenReturn("1");
+        when(this.uriInfo.getPathParameters(anyBoolean())).thenReturn(this.parameters);
+
+        when(this.authorizationRepository.retrieveFenceRecords("42", "1", water.getName())).thenReturn(records);
+
+        final AuthorizationService authorizationService = new OrmAuthorizationService();
+        authorizationService.setAuthorizationRepository(this.authorizationRepository);
+
+        return authorizationService.isAuthorized(
+            this.authenticatedUser,
+            this.fenced,
+            water,
+            this.uriInfo,
+            this.containerRequestContext
+        );
+    }
+
+    /**
+     * Builds a {@link FenceRecord} of {@code Resource#water}.
+     *
+     * @param expiration Expiration of the record, {@code null} for none.
+     * @return The record.
+     */
+    private FenceRecord buildFenceRecord(final LocalDateTime expiration) {
+        return new FenceRecord("1", 42L, "water", expiration);
+    }
+
+    /**
      * Records of type METHOD are named after the resource method.
      */
     static class Resource {
         public void export() {
+            // Only its name is used.
+        }
+
+        public void water() {
             // Only its name is used.
         }
     }

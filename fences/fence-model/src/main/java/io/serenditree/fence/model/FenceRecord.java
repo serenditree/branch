@@ -29,8 +29,7 @@ import java.util.Objects;
             "WHERE r.userId = :" + FenceRecord.USER_REFERENCE +
             " AND r.entityId = :" + FenceRecord.ENTITY_REFERENCE +
             " AND r.action = :" + FenceRecord.ACTION_REFERENCE +
-            " ORDER BY r.expiration DESC",
-    hints = @QueryHint(name = "org.hibernate.cacheable", value = "true")
+            " AND (r.expiration IS NULL OR r.expiration > :" + FenceRecord.EXPIRATION_REFERENCE + ")"
 )
 @NamedQuery(
     name = FenceRecord.RETRIEVE_BY_ENTITY,

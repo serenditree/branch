@@ -37,12 +37,13 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
     }
 
     /**
-     * Retrieves all {@link FenceRecord}s for the given user/entity/action-triplet.
+     * Retrieves the active {@link FenceRecord}s for the given user/entity/action-triplet: those without expiration
+     * or expiring in the future.
      *
      * @param userId   ID of the user.
      * @param entityId ID of the targeted entity.
      * @param action   Type of action.
-     * @return List of {@link FenceRecord}s.
+     * @return List of active {@link FenceRecord}s.
      */
     @Override
     public List<FenceRecord> retrieveFenceRecords(String userId, String entityId, String action) {
@@ -51,6 +52,7 @@ public class OrmAuthorizationRepository implements AuthorizationRepository {
             .setParameter(FenceRecord.USER_REFERENCE, userId)
             .setParameter(FenceRecord.ENTITY_REFERENCE, entityId)
             .setParameter(FenceRecord.ACTION_REFERENCE, action)
+            .setParameter(FenceRecord.EXPIRATION_REFERENCE, OakDate.now())
             .getResultList();
     }
 

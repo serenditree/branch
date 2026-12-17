@@ -11,7 +11,6 @@ import io.serenditree.fence.model.FenceRecord;
 import io.serenditree.fence.model.FenceRecordAssertion;
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.FenceActionType;
-import io.serenditree.root.util.oak.OakDate;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.enterprise.inject.Instance;
@@ -149,9 +148,8 @@ public class OrmAuthorizationService implements AuthorizationService {
      * @param entityId       ID of the targeted entity.
      * @param action         Requested action to perform.
      * @param recordRequired Flag that indicates if the presence of absence of the defined record is required.
-     * @param recordCount    Checks the number of found records. For example, an action might be allowed if 2
-     *                       not-expired
-     *                       records are found.
+     * @param recordCount    Number of active records allowed if their absence is required. For example, an action
+     *                       might be allowed while fewer than 2 active records are found.
      * @return Boolean flag that indicates whether a user is authorized to access a certain resource.
      */
     private boolean isAuthorizedAssertion(
@@ -170,6 +168,7 @@ public class OrmAuthorizationService implements AuthorizationService {
             recordCount
         );
 
+        // Active records only.
         List<FenceRecord> fenceRecords = this.authorizationRepository.retrieveFenceRecords(userId, entityId, action);
 
         if (Log.isDebugEnabled()) {
@@ -177,20 +176,14 @@ public class OrmAuthorizationService implements AuthorizationService {
             fenceRecords.forEach(fenceRecord -> Log.debug(fenceRecord.toString()));
         }
 
-        boolean authorized = false;
+        final boolean authorized;
 
-        if (!fenceRecords.isEmpty()) {
-            // Ordered by expiration date at query level.
-            FenceRecord fenceRecord = fenceRecords.getFirst();
-            if (recordRequired) {
-                authorized = fenceRecord.getExpiration() == null ||
-                             OakDate.now().isBefore(fenceRecord.getExpiration());
-            } else {
-                authorized = fenceRecord.getExpiration() != null &&
-                             OakDate.now().isAfter(fenceRecord.getExpiration());
-            }
-        } else if (!recordRequired) {
-            authorized = true;
+        if (recordRequired) {
+            authorized = !fenceRecords.isEmpty();
+        } else if (recordCount > 0) {
+            authorized = fenceRecords.size() < recordCount;
+        } else {
+            authorized = fenceRecords.isEmpty();
         }
 
         return authorized;

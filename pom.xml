@@ -34,7 +34,7 @@
     <maven.required>3.9.0</maven.required>
     <maven.home>${settings.localRepository}</maven.home>
 
-    <quarkus.platform.version>4.0.2</quarkus.platform.version>
+    <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
     <quarkus.package.output-directory>${serenditree.name}</quarkus.package.output-directory>
 
     <version.maven.antrun.plugin>3.2.0</version.maven.antrun.plugin>
@@ -44,12 +44,12 @@
     <version.maven.deploy.plugin>3.2.0</version.maven.deploy.plugin>
     <version.maven.enforcer.plugin>3.7.0</version.maven.enforcer.plugin>
     <version.maven.exec.plugin>3.8.0</version.maven.exec.plugin>
-    <version.maven.failsafe.plugin>3.6.1</version.maven.failsafe.plugin>
+    <version.maven.failsafe.plugin>3.7.0</version.maven.failsafe.plugin>
     <version.maven.install.plugin>3.2.0</version.maven.install.plugin>
     <version.maven.jandex.plugin>3.6.1</version.maven.jandex.plugin>
     <version.maven.resources.plugin>3.5.0</version.maven.resources.plugin>
     <version.maven.site.plugin>4.0.0-M16</version.maven.site.plugin>
-    <version.maven.surefire.plugin>3.6.1</version.maven.surefire.plugin>
+    <version.maven.surefire.plugin>3.7.0</version.maven.surefire.plugin>
     <version.maven.jar.plugin>3.5.1</version.maven.jar.plugin>
 
     <version.versions.maven.plugin>2.26.0</version.versions.maven.plugin>

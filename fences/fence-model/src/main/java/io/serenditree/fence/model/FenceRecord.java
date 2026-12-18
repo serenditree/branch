@@ -29,7 +29,7 @@ import java.util.Objects;
             "WHERE r.userId = :" + FenceRecord.USER_REFERENCE +
             " AND r.entityId = :" + FenceRecord.ENTITY_REFERENCE +
             " AND r.action = :" + FenceRecord.ACTION_REFERENCE +
-            " AND (r.expiration IS NULL OR r.expiration > :" + FenceRecord.EXPIRATION_REFERENCE + ")"
+            " AND r.expiration > :" + FenceRecord.EXPIRATION_REFERENCE
 )
 @NamedQuery(
     name = FenceRecord.RETRIEVE_BY_ENTITY,

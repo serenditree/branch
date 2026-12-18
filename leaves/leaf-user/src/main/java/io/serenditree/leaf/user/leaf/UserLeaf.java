@@ -125,9 +125,10 @@ public class UserLeaf extends AbstractFenceEndpoint {
         actionBased = true,
         targetPrincipal = true,
         recordRequired = false,
+        recordCount = 2,
         createOrDeleteRecord = true,
-        expirationTime = 7,
-        expirationUnit = ChronoUnit.DAYS
+        expirationTime = 1,
+        expirationUnit = ChronoUnit.WEEKS
     )
     public Response export() {
 

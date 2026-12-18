@@ -61,12 +61,12 @@
     <version.bouncycastle>1.87</version.bouncycastle>
     <version.owasp>20261110.1</version.owasp>
 
-    <version.awaitility>4.4.0</version.awaitility>
+    <version.awaitility>4.4.1</version.awaitility>
     <version.bytebuddy>1.17.7</version.bytebuddy>
     <version.hamcrest>2.1</version.hamcrest>
     <version.jayway.jsonpath>3.0.0</version.jayway.jsonpath>
     <version.mockito>5.25.0</version.mockito>
-    <version.rest-assured>7.0.0</version.rest-assured>
+    <version.rest-assured>7.0.1</version.rest-assured>
 
     <argLine/>
   </properties>

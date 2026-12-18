@@ -23,9 +23,8 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Intercepts "fenced" methods with {@link Fenced#createOrDeleteRecord()} set to true and creates a
- * {@link FenceRecord}s for
- * returned entities.
+ * Intercepts "fenced" methods with {@link Fenced#createOrDeleteRecord()} set to true and creates or deletes
+ * {@link FenceRecord}s for the entities returned by successful requests.
  */
 @Dependent
 @Interceptor
@@ -66,7 +65,10 @@ public class FenceRecordInterceptor {
         Object result = invocationContext.proceed();
         Response response = (Response) result;
 
-        if (response.getEntity() instanceof FenceEntity<?> fenceEntity) {
+        if (response.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL) {
+            // Failed requests neither grant nor consume anything.
+            Log.debugv("No fence records for failed request: {0}", response.getStatus());
+        } else if (response.getEntity() instanceof FenceEntity<?> fenceEntity) {
             if (invocationContext.getMethod().isAnnotationPresent(DELETE.class)) {
                 this.authorizationRepository.deleteFenceRecordsByEntity(fenceEntity.getId().toString());
                 if (invocationContext.getMethod().isAnnotationPresent(Cleanup.class)) {

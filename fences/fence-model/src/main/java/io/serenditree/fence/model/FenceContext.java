@@ -13,6 +13,8 @@ public class FenceContext implements SecurityContext {
 
     public static final String AUTHENTICATION_SCHEME = "SERENDITREE-JOSE-V1";
 
+    public static final String AUTHENTICATION_CHALLENGE = AUTHENTICATION_SCHEME + " realm=\"serenditree.io\"";
+
     private FencePrincipal principal;
 
     private boolean secure;

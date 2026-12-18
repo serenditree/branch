@@ -23,6 +23,7 @@ public class FenceHeaderFilter implements ContainerResponseFilter {
         FenceHeaders.EMAIL,
         FenceHeaders.ID,
         FenceHeaders.PASSWORD,
+        FenceHeaders.REQUESTED_WITH,
         FenceHeaders.USERNAME,
         FenceHeaders.VERIFIED,
         HttpHeaders.ACCEPT,
@@ -37,7 +38,6 @@ public class FenceHeaderFilter implements ContainerResponseFilter {
         FenceHeaders.ID,
         FenceHeaders.USERNAME,
         FenceHeaders.VERIFIED,
-        HttpHeaders.AUTHORIZATION,
         HttpHeaders.ETAG,
         HttpHeaders.WWW_AUTHENTICATE
     );

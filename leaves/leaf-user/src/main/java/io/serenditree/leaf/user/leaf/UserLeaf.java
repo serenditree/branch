@@ -65,6 +65,14 @@ public class UserLeaf extends AbstractFenceEndpoint {
         return this.buildFenceResponse(Response.Status.OK);
     }
 
+    @POST
+    @Path("sign-out")
+    @Open
+    public Response signOut() {
+
+        return this.buildSignOutResponse();
+    }
+
     @GET
     @Path("verify/providers")
     @Produces(MediaType.APPLICATION_JSON)

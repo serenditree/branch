@@ -128,7 +128,9 @@ public class FenceRecordInterceptor {
     }
 
     /**
-     * Returns an expiration date based on a relative declaration.
+     * Returns an expiration date based on a relative declaration. The expiration is part of the primary key, so it is
+     * as precise as the column (microseconds): with whole seconds, two records of an action allowed more than once
+     * (see {@link Fenced#recordCount()}) collide when created within the same second.
      *
      * @param fenced Annotation containing the expiry information.
      * @return Expiration date.
@@ -136,7 +138,7 @@ public class FenceRecordInterceptor {
     private LocalDateTime buildExpiration(Fenced fenced) {
 
         return fenced.expirationUnit() != ChronoUnit.FOREVER ?
-            OakDate.now().plus(fenced.expirationTime(), fenced.expirationUnit()) :
+            LocalDateTime.now().truncatedTo(ChronoUnit.MICROS).plus(fenced.expirationTime(), fenced.expirationUnit()) :
             OakDate.POSITIVE_INFINITY;
     }
 }

@@ -44,9 +44,8 @@ public class JoseTokenService implements TokenService {
     public static final String JWT_TYPE_SESSION = "session+jwt";
     public static final String JWT_TYPE_SYSTEM = "system+jwt";
 
-    private static final String WWW_AUTHENTICATE = FenceContext.AUTHENTICATION_SCHEME + " realm=\"serenditree.io\"";
     private static final String JWE_CONTENT_TYPE = "JWT";
-    private static final int JWT_EXPIRATION_TIME_MINUTES = 60 * 24;
+    private static final int JWT_EXPIRATION_TIME_MINUTES = (int) SESSION_LIFETIME.toMinutes();
     private static final int JWT_SYSTEM_EXPIRATION_TIME_MINUTES = 1;
     private static final long SYSTEM_ID = 0L;
 
@@ -164,7 +163,7 @@ public class JoseTokenService implements TokenService {
                 throw new NotAuthorizedException(
                     Response.status(Response.Status.UNAUTHORIZED)
                         .entity(apiResponse)
-                        .header(HttpHeaders.WWW_AUTHENTICATE, WWW_AUTHENTICATE)
+                        .header(HttpHeaders.WWW_AUTHENTICATE, FenceContext.AUTHENTICATION_CHALLENGE)
                         .build()
                 );
             } else {

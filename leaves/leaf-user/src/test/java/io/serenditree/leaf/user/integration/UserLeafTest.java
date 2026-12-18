@@ -4,9 +4,11 @@ import io.restassured.RestAssured;
 import io.restassured.config.ObjectMapperConfig;
 import io.restassured.config.RestAssuredConfig;
 import io.restassured.http.ContentType;
+import io.restassured.http.Cookie;
 import io.restassured.http.Header;
 import io.restassured.http.Headers;
 import io.restassured.mapper.ObjectMapperType;
+import io.restassured.response.Response;
 import io.serenditree.branch.user.model.entities.User;
 import io.serenditree.fence.model.FenceHeaders;
 import io.serenditree.fence.model.enums.RoleType;
@@ -66,7 +68,7 @@ class UserLeafTest {
     @Test
     @Order(1)
     void signUp() {
-        Headers headers = given()
+        Response response = given()
             .headers(FENCE_HEADERS)
             .when()
             .post("sign-up")
@@ -74,11 +76,20 @@ class UserLeafTest {
             .statusCode(Status.CREATED.getStatusCode())
             .header(FenceHeaders.USERNAME, equalTo(USERNAME))
             .header(FenceHeaders.ID, not(blankOrNullString()))
-            .header(HttpHeaders.AUTHORIZATION, not(blankOrNullString()))
+            // Only in the cookie, where scripts cannot read it.
+            .header(HttpHeaders.AUTHORIZATION, nullValue())
             .extract()
-            .headers();
-        userId = Long.parseLong(headers.getValue(FenceHeaders.ID));
-        fenceHeader = headers.get(HttpHeaders.AUTHORIZATION);
+            .response();
+        userId = Long.parseLong(response.getHeader(FenceHeaders.ID));
+
+        Cookie cookie = response.getDetailedCookie(FenceHeaders.SESSION_COOKIE);
+        assertThat(cookie.getValue(), not(blankOrNullString()));
+        assertThat(cookie.isHttpOnly(), is(true));
+        assertThat(cookie.isSecured(), is(true));
+        assertThat(cookie.getSameSite(), equalToIgnoringCase("Strict"));
+        assertThat(cookie.getPath(), equalTo("/"));
+        assertThat(cookie.getMaxAge(), equalTo(24 * 60 * 60L));
+        fenceHeader = new Header(HttpHeaders.AUTHORIZATION, cookie.getValue());
     }
 
     @ParameterizedTest
@@ -93,7 +104,7 @@ class UserLeafTest {
             .statusCode(expectedStatus.getStatusCode())
             .header(FenceHeaders.USERNAME, nullValue())
             .header(FenceHeaders.ID, nullValue())
-            .header(HttpHeaders.AUTHORIZATION, nullValue());
+            .header(HttpHeaders.SET_COOKIE, nullValue());
     }
 
     static Stream<Arguments> signUpHeadersSource() {
@@ -191,7 +202,42 @@ class UserLeafTest {
             .statusCode(Status.OK.getStatusCode())
             .header(FenceHeaders.USERNAME, equalTo(USERNAME))
             .header(FenceHeaders.ID, equalTo(userId.toString()))
-            .header(HttpHeaders.AUTHORIZATION, not(blankOrNullString()));
+            .cookie(FenceHeaders.SESSION_COOKIE, not(blankOrNullString()));
+    }
+
+    @Test
+    @Order(3)
+    void sessionCookie() {
+        // The cookie counts only with the custom header, which other sites cannot send without a CORS preflight.
+        given()
+            .cookie(FenceHeaders.SESSION_COOKIE, fenceHeader.getValue())
+            .header(FenceHeaders.REQUESTED_WITH, "test")
+            .when()
+            .get("verify/providers")
+            .then()
+            .statusCode(Status.OK.getStatusCode());
+        given()
+            .cookie(FenceHeaders.SESSION_COOKIE, fenceHeader.getValue())
+            .when()
+            .get("verify/providers")
+            .then()
+            .statusCode(Status.UNAUTHORIZED.getStatusCode());
+    }
+
+    @Test
+    @Order(3)
+    void signOut() {
+        Cookie cookie = given()
+            .when()
+            .post("sign-out")
+            .then()
+            .statusCode(Status.NO_CONTENT.getStatusCode())
+            .extract()
+            .detailedCookie(FenceHeaders.SESSION_COOKIE);
+
+        // Expires the cookie at once.
+        assertThat(cookie.getValue(), emptyOrNullString());
+        assertThat(cookie.getMaxAge(), equalTo(0L));
     }
 
     @ParameterizedTest
@@ -204,7 +250,7 @@ class UserLeafTest {
             .post("sign-in")
             .then()
             .statusCode(expectedStatus.getStatusCode())
-            .header(HttpHeaders.AUTHORIZATION, nullValue())
+            .header(HttpHeaders.SET_COOKIE, nullValue())
             .body("message", equalTo(expectedMessage));
     }
 
@@ -331,7 +377,13 @@ class UserLeafTest {
         assertThat(files.get("user.json"), not(containsString("password")));
         assertThat(files.get("seeds.json"), equalTo("[]"));
 
-        // Once a week.
+        // Twice a week.
+        given()
+            .header(fenceHeader)
+            .when()
+            .get("export/zip")
+            .then()
+            .statusCode(Status.OK.getStatusCode());
         given()
             .header(fenceHeader)
             .when()

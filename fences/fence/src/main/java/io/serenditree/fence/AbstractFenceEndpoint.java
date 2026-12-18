@@ -277,7 +277,8 @@ public abstract class AbstractFenceEndpoint {
     }
 
     /**
-     * Builds a {@link Response} with security headers from a {@link FencePrincipal}, e.g. after a verification.
+     * Builds a {@link Response} with security headers from a {@link FencePrincipal}. The token goes into the session
+     * cookie only, where browser-scripts cannot read it.
      *
      * @param principal Principal with a new token.
      * @param status    HTTP status of the response.
@@ -286,10 +287,22 @@ public abstract class AbstractFenceEndpoint {
     protected Response buildFenceResponse(FencePrincipal principal, Response.Status status) {
         return Response
             .status(status)
-            .header(HttpHeaders.AUTHORIZATION, principal.getToken())
+            .cookie(SessionCookie.of(principal.getToken()))
             .header(FenceHeaders.ID, principal.getId())
             .header(FenceHeaders.USERNAME, principal.getUsername())
             .header(FenceHeaders.VERIFIED, principal.getRoleTypes().contains(RoleType.HUMAN))
+            .build();
+    }
+
+    /**
+     * Builds a {@link Response} that makes the browser delete the session cookie.
+     *
+     * @return {@link Response} without content.
+     */
+    protected Response buildSignOutResponse() {
+        return Response
+            .noContent()
+            .cookie(SessionCookie.expired())
             .build();
     }
 

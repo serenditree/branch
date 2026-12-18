@@ -27,6 +27,7 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.lang3.StringUtils;
@@ -132,9 +133,18 @@ public class FenceFilter implements ContainerRequestFilter {
         final Fenced fenced
     ) {
 
+        final Method method = this.resourceInfo.getResourceMethod();
         FencePrincipal notAuthenticatedUser = this.createPrincipal(containerRequestContext);
 
-        if (StringUtils.isNotBlank(notAuthenticatedUser.getToken())) {
+        if (method.isAnnotationPresent(SignUp.class)) {
+            // SIGN UP
+            Log.debug("Sign up initiated...");
+            this.signUp(containerRequestContext, notAuthenticatedUser);
+        } else if (method.isAnnotationPresent(SignIn.class)) {
+            // SIGN IN
+            Log.debug("Sign in initiated...");
+            this.signIn(containerRequestContext, notAuthenticatedUser);
+        } else if (StringUtils.isNotBlank(notAuthenticatedUser.getToken())) {
             // AUTHENTICATION
             // User is already signed in and should have a valid token.
             Log.debug("Authentication initiated...");
@@ -160,25 +170,22 @@ public class FenceFilter implements ContainerRequestFilter {
                     "Authentication failed."
                 );
             }
-        } else if (this.resourceInfo.getResourceMethod().isAnnotationPresent(SignUp.class)) {
-            // SIGN UP
-            Log.debug("Sign up initiated...");
-            this.signUp(containerRequestContext, notAuthenticatedUser);
-        } else if (this.resourceInfo.getResourceMethod().isAnnotationPresent(SignIn.class)) {
-            // SIGN IN
-            Log.debug("Sign in initiated...");
-            this.signIn(containerRequestContext, notAuthenticatedUser);
         } else {
             Log.warnv(
                 "Unauthenticated user tried to access matched resource [{0}::{1}].",
-                this.resourceInfo.getResourceMethod().getDeclaringClass().getSimpleName(),
-                this.resourceInfo.getResourceMethod().getName()
+                method.getDeclaringClass().getSimpleName(),
+                method.getName()
             );
 
-            this.abortWith(
-                containerRequestContext,
-                Response.Status.UNAUTHORIZED,
-                "Authentication required."
+            // With the challenge, leaf signs out once the browser has dropped an expired session cookie.
+            containerRequestContext.abortWith(
+                Response.status(Response.Status.UNAUTHORIZED)
+                    .header(
+                        HttpHeaders.WWW_AUTHENTICATE,
+                        io.serenditree.fence.model.FenceContext.AUTHENTICATION_CHALLENGE
+                    )
+                    .entity(new ApiResponse("Authentication required."))
+                    .build()
             );
         }
     }
@@ -388,9 +395,32 @@ public class FenceFilter implements ContainerRequestFilter {
             id,
             containerRequestContext.getHeaderString(FenceHeaders.USERNAME),
             containerRequestContext.getHeaderString(FenceHeaders.PASSWORD),
-            containerRequestContext.getHeaderString(HttpHeaders.AUTHORIZATION),
+            this.readToken(containerRequestContext),
             containerRequestContext.getHeaderString(FenceHeaders.EMAIL)
         );
+    }
+
+    /**
+     * Reads the token from the Authorization header, which services and other clients without cookies send, or else
+     * from the session cookie of browsers. The cookie counts only together with {@link FenceHeaders#REQUESTED_WITH}:
+     * a custom header needs a CORS preflight, so other sites cannot send it along with the cookie.
+     *
+     * @param containerRequestContext {@link ContainerRequestContext}
+     * @return Token, or null if there is none.
+     */
+    private String readToken(final ContainerRequestContext containerRequestContext) {
+        String token = containerRequestContext.getHeaderString(HttpHeaders.AUTHORIZATION);
+        final Cookie cookie = containerRequestContext.getCookies().get(FenceHeaders.SESSION_COOKIE);
+
+        if (StringUtils.isBlank(token) && cookie != null) {
+            if (containerRequestContext.getHeaderString(FenceHeaders.REQUESTED_WITH) != null) {
+                token = cookie.getValue();
+            } else {
+                Log.warnv("Session cookie without header {0} ignored.", FenceHeaders.REQUESTED_WITH);
+            }
+        }
+
+        return token;
     }
 
     private void assertHeaders(final ContainerRequestContext containerRequestContext) {

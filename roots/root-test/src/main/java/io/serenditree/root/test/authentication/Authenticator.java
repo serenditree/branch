@@ -7,6 +7,7 @@ import io.serenditree.fence.model.api.FencePrincipal;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.Entity;
+import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -36,7 +37,9 @@ public class Authenticator {
             .post(EMPTY_ENTITY)) {
 
             principal.setId(Long.parseLong(response.getHeaderString(FenceHeaders.ID)));
-            principal.setToken(response.getHeaderString(HttpHeaders.AUTHORIZATION));
+            // Browsers get the token in a cookie only. Clients without cookies send it as Authorization header.
+            final Cookie cookie = response.getCookies().get(FenceHeaders.SESSION_COOKIE);
+            principal.setToken(cookie == null ? null : cookie.getValue());
         }
 
         if (StringUtils.isBlank(principal.getToken())) {

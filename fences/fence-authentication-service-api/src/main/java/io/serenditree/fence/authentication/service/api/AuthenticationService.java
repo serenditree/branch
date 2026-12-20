@@ -13,4 +13,6 @@ public interface AuthenticationService {
     FencePrincipal signIn(FencePrincipal principal);
 
     FencePrincipal verify(FencePrincipal principal, Verification verification);
+
+    void unverify(FencePrincipal principal, Verification verification);
 }

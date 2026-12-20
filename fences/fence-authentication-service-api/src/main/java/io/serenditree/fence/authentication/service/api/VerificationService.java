@@ -7,5 +7,5 @@ import io.serenditree.fence.model.FenceIdRecord;
 public interface VerificationService extends PanacheRepository<FenceIdRecord> {
     void createFenceIdRecord(String subject);
 
-    void deleteFenceIdRecord(String subject);
+    boolean deleteFenceIdRecord(String subject);
 }

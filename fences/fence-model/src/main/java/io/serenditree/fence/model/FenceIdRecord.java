@@ -2,6 +2,7 @@ package io.serenditree.fence.model;
 
 import io.serenditree.root.data.generic.model.entities.AbstractEntity;
 import jakarta.annotation.Generated;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
@@ -10,7 +11,10 @@ import java.util.Objects;
 @Entity
 public class FenceIdRecord extends AbstractEntity {
 
+    public static final String SUBJECT_REFERENCE = "subject";
+
     @Id
+    @Column(name = SUBJECT_REFERENCE)
     String subject;
 
     public FenceIdRecord() {

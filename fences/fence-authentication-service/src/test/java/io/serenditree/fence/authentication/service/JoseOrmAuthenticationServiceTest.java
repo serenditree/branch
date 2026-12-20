@@ -11,6 +11,7 @@ import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.NoResultException;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -133,6 +134,50 @@ class JoseOrmAuthenticationServiceTest {
 
         this.assertStatus(Response.Status.CONFLICT);
         verifyNoInteractions(this.authenticationAwareService);
+    }
+
+    @Test
+    void unverifyTest() {
+        this.principal.addRole(RoleType.HUMAN);
+        when(this.oidcService.authenticate(this.verification)).thenReturn(SUBJECT);
+        when(this.verificationService.deleteFenceIdRecord(SUBJECT)).thenReturn(true);
+
+        this.authenticationService.unverify(this.principal, this.verification);
+
+        verify(this.verificationService).deleteFenceIdRecord(SUBJECT);
+    }
+
+    @Test
+    void unverifyUnverifiedTest() {
+        // Accounts that are not verified are deleted without an ID.
+        this.authenticationService.unverify(this.principal, null);
+
+        verifyNoInteractions(this.oidcService, this.verificationService);
+    }
+
+    @Test
+    @LogLevel(LogLevels.SEVERE)
+    void unverifyRejectedTest() {
+        this.principal.addRole(RoleType.HUMAN);
+        when(this.oidcService.authenticate(null)).thenThrow(new BadRequestException());
+
+        assertThrows(BadRequestException.class, () -> this.authenticationService.unverify(this.principal, null));
+        verifyNoInteractions(this.verificationService);
+    }
+
+    @Test
+    @LogLevel(LogLevels.SEVERE)
+    void unverifyUnusedIdTest() {
+        // An ID that has not verified any account, eg of another country.
+        this.principal.addRole(RoleType.HUMAN);
+        when(this.oidcService.authenticate(this.verification)).thenReturn(SUBJECT);
+        when(this.verificationService.deleteFenceIdRecord(SUBJECT)).thenReturn(false);
+
+        WebApplicationException e = assertThrows(
+            WebApplicationException.class,
+            () -> this.authenticationService.unverify(this.principal, this.verification)
+        );
+        assertEquals(Response.Status.FORBIDDEN.getStatusCode(), e.getResponse().getStatus());
     }
 
     @Test

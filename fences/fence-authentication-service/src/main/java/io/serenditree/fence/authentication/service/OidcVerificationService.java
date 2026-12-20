@@ -17,7 +17,7 @@ public class OidcVerificationService implements VerificationService {
 
     @Override
     @Transactional(Transactional.TxType.MANDATORY)
-    public void deleteFenceIdRecord(final String subject) {
-        this.delete(new FenceIdRecord(subject));
+    public boolean deleteFenceIdRecord(final String subject) {
+        return this.delete(FenceIdRecord.SUBJECT_REFERENCE, subject) > 0;
     }
 }

@@ -163,6 +163,25 @@ public class JoseOrmAuthenticationService implements AuthenticationService {
         return updatedPrincipal;
     }
 
+    /**
+     * Frees the ID that verified the account of a user.
+     *
+     * @param principal    Authenticated user.
+     * @param verification Authorization code, PKCE code verifier, nonce and redirect URI. Ignored if the account is not
+     *                     verified.
+     */
+    @Override
+    @Transactional
+    public void unverify(final FencePrincipal principal, final Verification verification) {
+        if (principal.getRoleTypes().contains(RoleType.HUMAN)) {
+            final String subject = this.oidcService.authenticate(verification);
+            if (!this.verificationService.deleteFenceIdRecord(subject)) {
+                Log.warnv("User {0} tried to free an ID that has not been used for a verification.", principal.getId());
+                throw this.buildException(Response.Status.FORBIDDEN, "ID has not been used for a verification.");
+            }
+        }
+    }
+
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // SUB
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

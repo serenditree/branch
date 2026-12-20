@@ -148,7 +148,13 @@ public class UserLeaf extends AbstractFenceEndpoint {
         );
     }
 
+    /**
+     * Deletes the account of the principal. Verified accounts also free the ID they were verified with, which takes
+     * another OIDC authorization code flow with the ID provider: its result is the body. Accounts that are not verified
+     * send no body.
+     */
     @DELETE
+    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(
         rolesAllowed = {RoleType.USER},
@@ -161,9 +167,11 @@ public class UserLeaf extends AbstractFenceEndpoint {
     @Cleanup
     @Transactional
     public Response delete(
-        final @QueryParam("includeContributions") @DefaultValue("false") boolean includeContributions
+        final @QueryParam("includeContributions") @DefaultValue("false") boolean includeContributions,
+        final Verification verification
     ) {
         final Long id = this.getPrincipal().getId();
+        this.authenticationService.unverify(this.getPrincipal(), verification);
 
         return this.buildFenceResponse(
             this.userService.delete(id, includeContributions),

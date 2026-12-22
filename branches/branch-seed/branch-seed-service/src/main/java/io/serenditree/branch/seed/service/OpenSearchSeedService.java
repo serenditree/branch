@@ -8,11 +8,14 @@ import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.repository.api.SeedRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
 import io.serenditree.branch.seed.service.api.SeedService;
+import io.serenditree.fence.interceptor.FenceRecordCompensation;
 import io.serenditree.fence.model.FenceResponse;
 import io.serenditree.root.rest.exception.ApiExceptionResponse;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
+import jakarta.transaction.TransactionSynchronizationRegistry;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
@@ -30,6 +33,7 @@ public class OpenSearchSeedService implements SeedService {
     private final PollServiceClient pollServiceClient;
     private final Event<Seed> onCreation;
     private final Event<String> onDeletion;
+    private final TransactionSynchronizationRegistry transactionRegistry;
 
     @Inject
     public OpenSearchSeedService(
@@ -37,13 +41,15 @@ public class OpenSearchSeedService implements SeedService {
         GardenService gardenService,
         PollServiceClient pollServiceClient,
         Event<Seed> onCreation,
-        Event<String> onDeletion
+        Event<String> onDeletion,
+        TransactionSynchronizationRegistry transactionRegistry
     ) {
         this.seedRepository = seedRepository;
         this.gardenService = gardenService;
         this.pollServiceClient = pollServiceClient;
         this.onCreation = onCreation;
         this.onDeletion = onDeletion;
+        this.transactionRegistry = transactionRegistry;
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -52,8 +58,10 @@ public class OpenSearchSeedService implements SeedService {
 
     @Override
     @SuppressWarnings("java:S2139")
+    @Transactional(Transactional.TxType.MANDATORY)
     public Seed create(Seed seed) {
         seed.prePersist();
+        final boolean withPolls = seed.getPolls() != null && !seed.getPolls().isEmpty();
 
         try {
             this.seedRepository.persist(seed);
@@ -61,7 +69,13 @@ public class OpenSearchSeedService implements SeedService {
             Log.errorv(e, "Error while persisting seed {0}.", seed.getId());
             throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
         }
-        if (seed.getPolls() != null && !seed.getPolls().isEmpty()) {
+        FenceRecordCompensation.onRollback(
+            this.transactionRegistry,
+            "Creation of seed " + seed.getId(),
+            () -> this.discard(seed.getId(), withPolls)
+        );
+
+        if (withPolls) {
             seed.setPolls(this.createPolls(seed));
         }
         this.onCreation.fire(seed);
@@ -121,9 +135,16 @@ public class OpenSearchSeedService implements SeedService {
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public FenceResponse delete(String id) {
         try {
-            if (this.seedRepository.deleteById(id)) {
+            final Seed seed = this.seedRepository.retrieveById(id);
+            if (seed != null && this.seedRepository.deleteById(id)) {
+                FenceRecordCompensation.onRollback(
+                    this.transactionRegistry,
+                    "Deletion of seed " + id,
+                    () -> this.seedRepository.persist(seed)
+                );
                 this.onDeletion.fire(id);
             } else {
                 throw new InternalServerErrorException("Could not delete seed " + id + ".");
@@ -158,19 +179,17 @@ public class OpenSearchSeedService implements SeedService {
             }
             polls = this.pollServiceClient.create(seed.getPolls());
         } catch (RuntimeException e) {
-            this.discard(seed.getId());
+            // The seed is discarded when the exception rolls the transaction back.
             throw this.buildPollException(seed.getId(), e);
         }
 
         return polls;
     }
 
-    private void discard(final String id) {
-        try {
-            this.seedRepository.deleteById(id);
+    private void discard(final String id, final boolean withPolls) throws IOException {
+        this.seedRepository.deleteById(id);
+        if (withPolls) {
             this.onDeletion.fire(id);
-        } catch (IOException | RuntimeException e) {
-            Log.errorv(e, "Could not delete seed {0} after its polls failed.", id);
         }
     }
 

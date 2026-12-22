@@ -39,7 +39,7 @@ public class GardenLeaf extends AbstractFenceEndpoint {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(rolesAllowed = {RoleType.USER}, createOrDeleteRecord = true, recordType = FenceActionType.CRUD)
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response create(final Garden garden) {
 
         return this.buildCacheResponse(
@@ -87,7 +87,7 @@ public class GardenLeaf extends AbstractFenceEndpoint {
         recordType = FenceActionType.CRUD,
         createOrDeleteRecord = true
     )
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response delete(final @PathParam("id") String id) {
 
         return this.buildFenceResponse(

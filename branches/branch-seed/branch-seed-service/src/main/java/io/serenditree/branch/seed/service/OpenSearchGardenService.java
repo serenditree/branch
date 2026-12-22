@@ -5,9 +5,12 @@ import io.serenditree.branch.seed.model.entities.Garden;
 import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.repository.api.GardenRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
+import io.serenditree.fence.interceptor.FenceRecordCompensation;
 import io.serenditree.fence.model.FenceResponse;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
+import jakarta.transaction.TransactionSynchronizationRegistry;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
@@ -18,13 +21,19 @@ import java.util.List;
 public class OpenSearchGardenService implements GardenService {
 
     private final GardenRepository gardenRepository;
+    private final TransactionSynchronizationRegistry transactionRegistry;
 
     @Inject
-    public OpenSearchGardenService(GardenRepository gardenRepository) {
+    public OpenSearchGardenService(
+        GardenRepository gardenRepository,
+        TransactionSynchronizationRegistry transactionRegistry
+    ) {
         this.gardenRepository = gardenRepository;
+        this.transactionRegistry = transactionRegistry;
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public Garden create(Garden garden) {
         garden.prePersist();
 
@@ -34,6 +43,11 @@ public class OpenSearchGardenService implements GardenService {
             Log.errorv(e, "Error while persisting garden {0}.", garden.getId());
             throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
         }
+        FenceRecordCompensation.onRollback(
+            this.transactionRegistry,
+            "Creation of garden " + garden.getId(),
+            () -> this.gardenRepository.deleteById(garden.getId())
+        );
 
         return garden;
     }
@@ -89,9 +103,18 @@ public class OpenSearchGardenService implements GardenService {
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public FenceResponse delete(String id) {
         try {
-            this.gardenRepository.deleteById(id);
+            final Garden garden = this.gardenRepository.retrieveById(id);
+            // A garden that is gone already leaves nothing to restore, but its fence records are still deleted.
+            if (this.gardenRepository.deleteById(id) && garden != null) {
+                FenceRecordCompensation.onRollback(
+                    this.transactionRegistry,
+                    "Deletion of garden " + id,
+                    () -> this.gardenRepository.persist(garden)
+                );
+            }
         } catch (IOException e) {
             Log.errorv(e, "Could not delete garden {0}.", id);
             throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);

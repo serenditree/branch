@@ -45,7 +45,7 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         createOrDeleteRecord = true,
         recordType = FenceActionType.CRUD
     )
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response create(final Seed seed) {
 
         return this.buildCacheResponse(
@@ -148,7 +148,7 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         recordType = FenceActionType.CRUD,
         createOrDeleteRecord = true
     )
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response delete(final @PathParam("id") String id) {
 
         return this.buildFenceResponse(

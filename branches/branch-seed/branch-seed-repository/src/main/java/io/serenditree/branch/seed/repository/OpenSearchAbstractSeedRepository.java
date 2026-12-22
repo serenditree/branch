@@ -230,11 +230,25 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
             .toList();
     }
 
+    /**
+     * Waters an entity by adding a water entry of +1. Sorting by water sums the entries within the retention period.
+     *
+     * @param id ID of the entity.
+     * @return The added entry, to remove it again with {@link #removeNutrition(String, Nutrition)}.
+     * @throws IOException If OpenSearch cannot be reached.
+     */
     @Override
     public Nutrition water(final String id) throws IOException {
         return this.addNutrition(NutritionType.WATER, id, 1);
     }
 
+    /**
+     * Prunes an entity by adding a water entry of -1.
+     *
+     * @param id ID of the entity.
+     * @return The added entry, to remove it again with {@link #removeNutrition(String, Nutrition)}.
+     * @throws IOException If OpenSearch cannot be reached.
+     */
     @Override
     public Nutrition prune(final String id) throws IOException {
         return this.addNutrition(NutritionType.WATER, id, -1);
@@ -259,6 +273,14 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
         return removed;
     }
 
+    /**
+     * Adds a nubits entry to an entity. Sorting by nubits sums the entries within the retention period.
+     *
+     * @param id    ID of the entity.
+     * @param value Value of the entry.
+     * @return ID of the entity.
+     * @throws IOException If OpenSearch cannot be reached.
+     */
     @Override
     public FenceResponse nubit(final String id, final int value) throws IOException {
         this.addNutrition(NutritionType.NUBITS, id, value);
@@ -266,6 +288,13 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
         return new FenceResponse(id);
     }
 
+    /**
+     * Deletes an entity by ID.
+     *
+     * @param id ID of the entity.
+     * @return Whether the entity was deleted, which is false if there was none.
+     * @throws IOException If OpenSearch cannot be reached.
+     */
     @Override
     public boolean deleteById(final String id) throws IOException {
         DeleteResponse response = this.client.delete(
@@ -323,6 +352,12 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
         return deleted;
     }
 
+    /**
+     * Returns the name of the index of the entity type, which is its simple class name in lower case (e.g. seed). The
+     * name is the alias of the timestamped index created by the config service.
+     *
+     * @return Name of the index.
+     */
     @Override
     @NotTraced
     public String getIndex() {

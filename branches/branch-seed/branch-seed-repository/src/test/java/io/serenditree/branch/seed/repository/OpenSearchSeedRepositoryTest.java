@@ -59,7 +59,7 @@ class OpenSearchSeedRepositoryTest {
     @BeforeEach
     void setUp() throws IOException {
         // The builder variants are final and delegate to the request variants, which are stubbed in the tests.
-        // Lenient: each test uses only some of them.
+        // They are lenient because each test uses only some of them.
         lenient().when(this.client.indices()).thenReturn(this.indicesClient);
         lenient().when(this.indicesClient.refresh(any(Function.class))).thenCallRealMethod();
         lenient().when(this.client.deleteByQuery(any(Function.class))).thenCallRealMethod();

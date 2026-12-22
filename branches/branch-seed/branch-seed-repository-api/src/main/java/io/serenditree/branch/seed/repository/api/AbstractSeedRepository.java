@@ -30,7 +30,7 @@ public interface AbstractSeedRepository<E extends AbstractSeed> {
     Nutrition water(String id) throws IOException;
 
     /**
-     * Takes water from an entity: adds a negative entry.
+     * Takes water from an entity by adding a negative entry.
      *
      * @param id ID of the entity.
      * @return The added entry, to remove it again with {@link #removeNutrition(String, Nutrition)}.

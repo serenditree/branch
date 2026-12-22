@@ -282,7 +282,7 @@ class OpenSearchSeedServiceTest {
         when(this.gardenService.water(GARDEN_ID)).thenReturn(GARDEN_WATER);
 
         this.seedService.water(SEED_ID);
-        // The fence record that allows one water per day could not be created: the added entries are removed.
+        // The fence record that allows one water per day could not be created, so the added entries are removed.
         this.complete(Status.STATUS_ROLLEDBACK);
         verify(this.seedRepository).removeNutrition(SEED_ID, WATER);
         verify(this.gardenService).removeNutrition(GARDEN_ID, GARDEN_WATER);

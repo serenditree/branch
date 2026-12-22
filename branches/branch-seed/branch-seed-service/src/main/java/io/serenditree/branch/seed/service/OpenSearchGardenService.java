@@ -2,6 +2,7 @@ package io.serenditree.branch.seed.service;
 
 import io.quarkus.logging.Log;
 import io.serenditree.branch.seed.model.entities.Garden;
+import io.serenditree.branch.seed.model.entities.Nutrition;
 import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.repository.api.GardenRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
@@ -93,13 +94,18 @@ public class OpenSearchGardenService implements GardenService {
     }
 
     @Override
-    public FenceResponse water(String id) throws IOException {
+    public Nutrition water(String id) throws IOException {
         return this.gardenRepository.water(id);
     }
 
     @Override
-    public FenceResponse prune(String id) throws IOException {
+    public Nutrition prune(String id) throws IOException {
         return this.gardenRepository.prune(id);
+    }
+
+    @Override
+    public boolean removeNutrition(String id, Nutrition nutrition) throws IOException {
+        return this.gardenRepository.removeNutrition(id, nutrition);
     }
 
     @Override

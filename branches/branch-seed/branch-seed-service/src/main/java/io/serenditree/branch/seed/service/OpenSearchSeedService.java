@@ -3,6 +3,7 @@ package io.serenditree.branch.seed.service;
 import io.quarkus.logging.Log;
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.poll.service.api.PollServiceClient;
+import io.serenditree.branch.seed.model.entities.Nutrition;
 import io.serenditree.branch.seed.model.entities.Seed;
 import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.repository.api.SeedRepository;
@@ -125,11 +126,13 @@ public class OpenSearchSeedService implements SeedService {
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public FenceResponse water(String id) {
         return this.waterOrPrune(id, true);
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public FenceResponse prune(String id) {
         return this.waterOrPrune(id, false);
     }
@@ -186,6 +189,51 @@ public class OpenSearchSeedService implements SeedService {
         return polls;
     }
 
+    private FenceResponse waterOrPrune(final String id, final boolean water) {
+        final String action = water ? "water" : "prune";
+        final String update = water ? "Watering" : "Pruning";
+        final Seed seed;
+        final Nutrition nutrition;
+
+        try {
+            seed = this.seedRepository.retrieveById(id);
+            if (seed == null) {
+                throw new NotFoundException("Seed " + id + " not found.");
+            }
+            nutrition = water ? this.seedRepository.water(id) : this.seedRepository.prune(id);
+        } catch (IOException e) {
+            Log.errorv(e, "Could not {0} seed {1}.", action, id);
+            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
+        }
+        FenceRecordCompensation.onRollback(
+            this.transactionRegistry,
+            update + " of seed " + id,
+            () -> this.seedRepository.removeNutrition(id, nutrition)
+        );
+
+        this.waterOrPruneGarden(id, water, seed, update, action);
+
+        return new FenceResponse(id);
+    }
+
+    private void waterOrPruneGarden(String id, boolean water, Seed seed, String update, String action) {
+        if (seed.getGardenId() != null) {
+            final String gardenId = seed.getGardenId();
+            try {
+                final Nutrition gardenNutrition = water ?
+                    this.gardenService.water(gardenId) :
+                    this.gardenService.prune(gardenId);
+                FenceRecordCompensation.onRollback(
+                    this.transactionRegistry,
+                    update + " of garden " + gardenId + " of seed " + id,
+                    () -> this.gardenService.removeNutrition(gardenId, gardenNutrition)
+                );
+            } catch (IOException | OpenSearchException e) {
+                Log.warnv(e, "Could not {0} garden {1} of seed {2}.", action, seed.getGardenId(), id);
+            }
+        }
+    }
+
     private void discard(final String id, final boolean withPolls) throws IOException {
         this.seedRepository.deleteById(id);
         if (withPolls) {
@@ -205,36 +253,5 @@ public class OpenSearchSeedService implements SeedService {
         }
 
         return pollException;
-    }
-
-    private FenceResponse waterOrPrune(final String id, final boolean water) {
-        final String action = water ? "water" : "prune";
-        final Seed seed;
-        final FenceResponse response;
-
-        try {
-            seed = this.seedRepository.retrieveById(id);
-            if (seed == null) {
-                throw new NotFoundException("Seed " + id + " not found.");
-            }
-            response = water ? this.seedRepository.water(id) : this.seedRepository.prune(id);
-        } catch (IOException e) {
-            Log.errorv(e, "Could not {0} seed {1}.", action, id);
-            throw new WebApplicationException(e, Response.Status.BAD_GATEWAY);
-        }
-
-        if (seed.getGardenId() != null) {
-            try {
-                if (water) {
-                    this.gardenService.water(seed.getGardenId());
-                } else {
-                    this.gardenService.prune(seed.getGardenId());
-                }
-            } catch (IOException | OpenSearchException e) {
-                Log.warnv(e, "Could not {0} garden {1} of seed {2}.", action, seed.getGardenId(), id);
-            }
-        }
-
-        return response;
     }
 }

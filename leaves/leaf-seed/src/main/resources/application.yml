@@ -34,6 +34,9 @@ quarkus:
       strategy: all
     log:
       jdbc-warnings: true
+  native:
+    resources:
+      includes: opensearch/*.painless
   opensearch:
     hosts:
       - root-seed-0.root-seed-headless.serenditree.svc.cluster.local:9200

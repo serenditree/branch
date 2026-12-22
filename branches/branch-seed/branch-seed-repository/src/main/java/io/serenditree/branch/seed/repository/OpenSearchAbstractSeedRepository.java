@@ -10,6 +10,7 @@ import io.serenditree.branch.seed.repository.api.AbstractSeedRepository;
 import io.serenditree.fence.model.FenceResponse;
 import io.serenditree.root.data.geo.model.LngLatBounds;
 import io.serenditree.root.log.annotation.NotTraced;
+import io.serenditree.root.util.conifer.Conifer;
 import io.serenditree.root.util.oak.OakQuery;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
@@ -39,6 +40,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     private static final String TAGS_UNIQUE_AGGREGATION = "unique_tags";
     private static final int DELETE_BY_USER_ATTEMPTS = 3;
     private static final int RETRIEVE_BY_USER_PAGE_SIZE = 500;
+    private static final String REMOVE_NUTRITION_SCRIPT = Conifer.getString("opensearch/remove-nutrition.painless");
 
     private OpenSearchClient client;
 
@@ -229,17 +231,32 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     }
 
     @Override
-    public FenceResponse water(final String id) throws IOException {
-        this.addNutrition(NutritionType.WATER, id, 1);
-
-        return new FenceResponse(id);
+    public Nutrition water(final String id) throws IOException {
+        return this.addNutrition(NutritionType.WATER, id, 1);
     }
 
     @Override
-    public FenceResponse prune(final String id) throws IOException {
-        this.addNutrition(NutritionType.WATER, id, -1);
+    public Nutrition prune(final String id) throws IOException {
+        return this.addNutrition(NutritionType.WATER, id, -1);
+    }
 
-        return new FenceResponse(id);
+    /**
+     * Removes the last water entry with the value and date of the given one. Entries carry nothing else, so whichever
+     * matching entry is removed, what remains is the water as it would be without the given one.
+     *
+     * @param id        ID of the entity.
+     * @param nutrition Entry returned by {@link #water(String)} or {@link #prune(String)}.
+     * @return Whether a matching entry was removed.
+     * @throws IOException If OpenSearch cannot be reached.
+     */
+    @Override
+    public boolean removeNutrition(final String id, final Nutrition nutrition) throws IOException {
+        final boolean removed = this.removeNutrition(NutritionType.WATER, id, nutrition);
+        if (!removed) {
+            Log.warnv("No nutrition entry {0} of {1} to remove.", nutrition, id);
+        }
+
+        return removed;
     }
 
     @Override
@@ -262,7 +279,7 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
 
     /**
      * Deletes all entities of a user. The query deletes what a search finds, and a document that was deleted or
-     * updated since then is a version conflict. By default, a conflict aborts the request with 409: this happens when
+     * updated since then is a version conflict. By default, a conflict aborts the request with 409. This happens when
      * a user deletes a seed and then the account. Conflicts are therefore skipped, and the query is repeated after a
      * refresh while there are any, because an updated document (e.g. watered) still has to be deleted.
      *
@@ -418,7 +435,8 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
         }
     }
 
-    protected void addNutrition(final NutritionType type, final String id, final int value) throws IOException {
+    protected Nutrition addNutrition(final NutritionType type, final String id, final int value) throws IOException {
+        final Nutrition nutrition = new Nutrition(value);
         this.client.update(
             update -> update
                 .index(this.getIndex())
@@ -427,11 +445,36 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
                     script -> script.inline(
                         function -> function
                             .source("ctx._source." + type + ".add(params.nutrition)")
-                            .params("nutrition", JsonData.of(new Nutrition(value)))
+                            .params("nutrition", JsonData.of(nutrition))
                     )
                 ),
             Void.class
         );
+
+        return nutrition;
+    }
+
+    protected boolean removeNutrition(
+        final NutritionType type,
+        final String id,
+        final Nutrition nutrition
+    ) throws IOException {
+        final UpdateResponse<Void> response = this.client.update(
+            update -> update
+                .index(this.getIndex())
+                .id(id)
+                .script(
+                    script -> script.inline(
+                        function -> function
+                            .source(REMOVE_NUTRITION_SCRIPT)
+                            .params("field", JsonData.of(type.toString()))
+                            .params("nutrition", JsonData.of(nutrition))
+                    )
+                ),
+            Void.class
+        );
+
+        return response.result() == Result.Updated;
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

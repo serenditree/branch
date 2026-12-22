@@ -107,7 +107,7 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         expirationTime = 1,
         expirationUnit = ChronoUnit.DAYS
     )
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response water(final @PathParam("id") String id) {
 
         return this.buildResponse(
@@ -128,7 +128,7 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         expirationTime = 1,
         expirationUnit = ChronoUnit.DAYS
     )
-    @Transactional(Transactional.TxType.NEVER)
+    @Transactional
     public Response prune(final @PathParam("id") String id) {
 
         return this.buildResponse(

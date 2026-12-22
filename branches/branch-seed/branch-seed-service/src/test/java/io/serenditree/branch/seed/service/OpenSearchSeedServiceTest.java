@@ -2,10 +2,10 @@ package io.serenditree.branch.seed.service;
 
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.poll.service.api.PollServiceClient;
+import io.serenditree.branch.seed.model.entities.Nutrition;
 import io.serenditree.branch.seed.model.entities.Seed;
 import io.serenditree.branch.seed.repository.api.SeedRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
-import io.serenditree.fence.model.FenceResponse;
 import io.serenditree.root.data.geo.model.LngLat;
 import io.serenditree.root.test.extension.LogLevel;
 import io.serenditree.root.test.extension.LogLevelExtension;
@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -54,6 +55,10 @@ class OpenSearchSeedServiceTest {
 
     private static final String SEED_ID = "seed";
     private static final String GARDEN_ID = "garden";
+    private static final Nutrition WATER = new Nutrition(1);
+    private static final Nutrition PRUNE = new Nutrition(-1);
+    private static final Nutrition GARDEN_WATER = new Nutrition(1);
+    private static final Nutrition GARDEN_PRUNE = new Nutrition(-1);
 
     @Mock
     SeedRepository seedRepository;
@@ -255,19 +260,56 @@ class OpenSearchSeedServiceTest {
     @Test
     void waterTest() throws IOException {
         when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
-        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(WATER);
 
         assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
         // The garden of the stored seed, and only after the seed.
         InOrder order = inOrder(this.seedRepository, this.gardenService);
         order.verify(this.seedRepository).water(SEED_ID);
         order.verify(this.gardenService).water(GARDEN_ID);
+        // A commit keeps both waters.
+        this.complete(Status.STATUS_COMMITTED);
+        verify(this.seedRepository, never()).removeNutrition(any(), any());
+        verify(this.gardenService, never()).removeNutrition(any(), any());
+    }
+
+    @Test
+    @LogLevel(LogLevels.OFF)
+    void waterRollbackTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(WATER);
+
+        when(this.gardenService.water(GARDEN_ID)).thenReturn(GARDEN_WATER);
+
+        this.seedService.water(SEED_ID);
+        // The fence record that allows one water per day could not be created: the added entries are removed.
+        this.complete(Status.STATUS_ROLLEDBACK);
+        verify(this.seedRepository).removeNutrition(SEED_ID, WATER);
+        verify(this.gardenService).removeNutrition(GARDEN_ID, GARDEN_WATER);
+        verify(this.seedRepository, never()).prune(any());
+        verify(this.gardenService, never()).prune(any());
+    }
+
+    @Test
+    @LogLevel(LogLevels.OFF)
+    void pruneRollbackTest() throws IOException {
+        when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(PRUNE);
+
+        when(this.gardenService.prune(GARDEN_ID)).thenReturn(GARDEN_PRUNE);
+
+        this.seedService.prune(SEED_ID);
+        this.complete(Status.STATUS_ROLLEDBACK);
+        verify(this.seedRepository).removeNutrition(SEED_ID, PRUNE);
+        verify(this.gardenService).removeNutrition(GARDEN_ID, GARDEN_PRUNE);
+        verify(this.seedRepository, never()).water(any());
+        verify(this.gardenService, never()).water(any());
     }
 
     @Test
     void pruneTest() throws IOException {
         when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
-        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(PRUNE);
 
         assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
         InOrder order = inOrder(this.seedRepository, this.gardenService);
@@ -278,8 +320,8 @@ class OpenSearchSeedServiceTest {
     @Test
     void withoutGardenTest() throws IOException {
         when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(null));
-        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
-        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(WATER);
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(PRUNE);
 
         assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
         assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
@@ -295,14 +337,15 @@ class OpenSearchSeedServiceTest {
         verify(this.seedRepository, never()).water(any());
         verify(this.seedRepository, never()).prune(any());
         verifyNoInteractions(this.gardenService);
+        verifyNoInteractions(this.transactionRegistry);
     }
 
     @Test
     @LogLevel(LogLevels.OFF)
     void gardenFailureTest() throws IOException {
         when(this.seedRepository.retrieveById(SEED_ID)).thenReturn(this.buildSeed(GARDEN_ID));
-        when(this.seedRepository.water(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
-        when(this.seedRepository.prune(SEED_ID)).thenReturn(new FenceResponse(SEED_ID));
+        when(this.seedRepository.water(SEED_ID)).thenReturn(WATER);
+        when(this.seedRepository.prune(SEED_ID)).thenReturn(PRUNE);
         when(this.gardenService.water(GARDEN_ID)).thenThrow(
             new OpenSearchException(
                 ErrorResponse.of(
@@ -317,6 +360,12 @@ class OpenSearchSeedServiceTest {
         // The seed has been updated, so the request succeeds and its fence record is written.
         assertEquals(SEED_ID, this.seedService.water(SEED_ID).getId());
         assertEquals(SEED_ID, this.seedService.prune(SEED_ID).getId());
+        // Only the updates of the seed are undone on rollback. The garden was not updated.
+        this.complete(Status.STATUS_ROLLEDBACK);
+        verify(this.transactionRegistry, times(2)).registerInterposedSynchronization(any());
+        verify(this.seedRepository).removeNutrition(SEED_ID, WATER);
+        verify(this.seedRepository).removeNutrition(SEED_ID, PRUNE);
+        verify(this.gardenService, never()).removeNutrition(any(), any());
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -356,9 +405,11 @@ class OpenSearchSeedServiceTest {
      */
     private void complete(final int status) {
         final ArgumentCaptor<Synchronization> captor = ArgumentCaptor.forClass(Synchronization.class);
-        verify(this.transactionRegistry, times(1)).registerInterposedSynchronization(captor.capture());
-        captor.getValue().beforeCompletion();
-        captor.getValue().afterCompletion(status);
+        verify(this.transactionRegistry, atLeastOnce()).registerInterposedSynchronization(captor.capture());
+        for (Synchronization synchronization : captor.getAllValues()) {
+            synchronization.beforeCompletion();
+            synchronization.afterCompletion(status);
+        }
     }
 
     private Seed buildSeed(final String gardenId) {

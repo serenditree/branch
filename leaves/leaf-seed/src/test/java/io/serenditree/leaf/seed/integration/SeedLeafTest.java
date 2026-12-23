@@ -9,8 +9,8 @@ import io.restassured.mapper.ObjectMapperType;
 import io.serenditree.branch.seed.model.entities.Seed;
 import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.fence.model.api.FencePrincipal;
-import io.serenditree.root.data.geo.model.LngLat;
-import io.serenditree.root.data.geo.model.LngLatBounds;
+import io.serenditree.root.data.geo.model.LonLat;
+import io.serenditree.root.data.geo.model.LonLatBounds;
 import io.serenditree.root.test.authentication.Authenticator;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response.Status;
@@ -71,7 +71,7 @@ class SeedLeafTest {
         seed.setTitle("Lorem ipsum");
         seed.setText("Lorem ipsum dolor sit amet...");
         seed.setTags(Set.of("lorem", "ipsum", "loripsum", "lipsumor"));
-        seed.setLocation(new LngLat(16.359914169215926, 48.2088284029927));
+        seed.setLocation(new LonLat(16.359914169215926, 48.2088284029927));
         seed.setUsername(fencePrincipal.getUsername());
         seed.setUserId(fencePrincipal.getId());
 
@@ -148,9 +148,9 @@ class SeedLeafTest {
     void retrieveByFilter() {
         SeedFilter filter = new SeedFilter();
         filter.setBounds(
-            new LngLatBounds(
-                new LngLat(16.25537239065008, 48.193954482542836),
-                new LngLat(16.46445594777859, 48.22369800478231)
+            new LonLatBounds(
+                new LonLat(16.25537239065008, 48.193954482542836),
+                new LonLat(16.46445594777859, 48.22369800478231)
             )
         );
 

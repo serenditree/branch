@@ -8,7 +8,7 @@ import io.serenditree.branch.seed.model.types.NutritionType;
 import io.serenditree.branch.seed.model.types.SortingType;
 import io.serenditree.branch.seed.repository.api.AbstractSeedRepository;
 import io.serenditree.fence.model.FenceResponse;
-import io.serenditree.root.data.geo.model.LngLatBounds;
+import io.serenditree.root.data.geo.model.LonLatBounds;
 import io.serenditree.root.log.annotation.NotTraced;
 import io.serenditree.root.util.conifer.Conifer;
 import io.serenditree.root.util.oak.OakQuery;
@@ -370,9 +370,9 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     // SUB
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    private Query getGeoBoundingBoxQuery(final LngLatBounds bounds) {
+    private Query getGeoBoundingBoxQuery(final LonLatBounds bounds) {
         return QueryBuilders.geoBoundingBox()
-            .field(AbstractSeed.FIELD_GEO_POINT)
+            .field(AbstractSeed.FIELD_LOCATION)
             .boundingBox(
                 geoBoundingBox -> geoBoundingBox.coords(
                     coords -> coords

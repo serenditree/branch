@@ -6,7 +6,7 @@ import io.serenditree.branch.seed.model.entities.Nutrition;
 import io.serenditree.branch.seed.model.entities.Seed;
 import io.serenditree.branch.seed.repository.api.SeedRepository;
 import io.serenditree.branch.seed.service.api.GardenService;
-import io.serenditree.root.data.geo.model.LngLat;
+import io.serenditree.root.data.geo.model.LonLat;
 import io.serenditree.root.test.extension.LogLevel;
 import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
@@ -375,7 +375,7 @@ class OpenSearchSeedServiceTest {
     private Seed buildNewSeed() {
         final Seed seed = new Seed();
         seed.setTitle("seed");
-        seed.setLocation(new LngLat(16.36, 48.21));
+        seed.setLocation(new LonLat(16.36, 48.21));
 
         return seed;
     }

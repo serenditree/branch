@@ -3,7 +3,8 @@ package io.serenditree.root.data.geo.model;
 import io.serenditree.root.data.generic.model.entities.AbstractEntity;
 import jakarta.annotation.Generated;
 import jakarta.persistence.Embeddable;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 
 import java.util.Objects;
 
@@ -14,10 +15,12 @@ import java.util.Objects;
 @Embeddable
 public class LonLat extends AbstractEntity {
 
-    @Size(min = -180, max = 180)
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double lon;
 
-    @Size(min = -90, max = 90)
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double lat;
 
     public LonLat() {

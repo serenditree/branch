@@ -12,6 +12,7 @@ import io.serenditree.root.log.annotation.Logged;
 import io.serenditree.root.rest.cache.annotation.CacheControlConfig;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -46,7 +47,7 @@ public class SeedLeaf extends AbstractFenceEndpoint {
         recordType = FenceActionType.CRUD
     )
     @Transactional
-    public Response create(final Seed seed) {
+    public Response create(final @Valid Seed seed) {
 
         return this.buildCacheResponse(
             this.seedService.create(seed),

@@ -12,6 +12,7 @@ import io.serenditree.root.log.annotation.Logged;
 import io.serenditree.root.rest.cache.annotation.CacheControlConfig;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -40,7 +41,7 @@ public class GardenLeaf extends AbstractFenceEndpoint {
     @Produces(MediaType.APPLICATION_JSON)
     @Fenced(rolesAllowed = {RoleType.USER}, createOrDeleteRecord = true, recordType = FenceActionType.CRUD)
     @Transactional
-    public Response create(final Garden garden) {
+    public Response create(final @Valid Garden garden) {
 
         return this.buildCacheResponse(
             this.gardenService.create(garden),

@@ -2,10 +2,10 @@ package io.serenditree.branch.seed.model.entities;
 
 import io.serenditree.fence.model.AbstractTimestampedFenceEntity;
 import io.serenditree.fence.model.api.FenceEntity;
-import io.serenditree.root.data.geo.model.LngLat;
 import io.serenditree.root.data.geo.model.LonLat;
 import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbTransient;
+import jakarta.validation.Valid;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +17,6 @@ public abstract class AbstractSeed extends AbstractTimestampedFenceEntity<String
     public static final String FIELD_ID = "id";
     public static final String FIELD_CREATED = "created";
     public static final String FIELD_MODIFIED = "modified";
-    public static final String FIELD_GEO_POINT = "geoPoint";
     public static final String FIELD_LOCATION = "location";
     public static final String FIELD_TAGS = "tags";
     public static final String FIELD_TITLE = "title";
@@ -32,10 +31,9 @@ public abstract class AbstractSeed extends AbstractTimestampedFenceEntity<String
     @JsonbProperty(FIELD_ID)
     protected String id;
 
-    protected LngLat location;
-
-    @JsonbTransient
-    protected LonLat geoPoint;
+    @Valid
+    @JsonbProperty(FIELD_LOCATION)
+    protected LonLat location;
 
     @JsonbProperty(FIELD_TITLE)
     protected String title;
@@ -43,6 +41,7 @@ public abstract class AbstractSeed extends AbstractTimestampedFenceEntity<String
     @JsonbProperty(FIELD_TEXT)
     protected String text;
 
+    @JsonbProperty(FIELD_USERNAME)
     protected String username;
 
     @JsonbProperty(FIELD_USER_ID)
@@ -67,7 +66,6 @@ public abstract class AbstractSeed extends AbstractTimestampedFenceEntity<String
     public void prePersist() {
         super.prePersist();
         this.id = UUID.randomUUID().toString();
-        this.geoPoint = new LonLat(this.location.getLng(), this.location.getLat());
         this.initWater();
         this.initNubit();
     }
@@ -81,20 +79,12 @@ public abstract class AbstractSeed extends AbstractTimestampedFenceEntity<String
         this.id = id;
     }
 
-    public LngLat getLocation() {
+    public LonLat getLocation() {
         return location;
     }
 
-    public void setLocation(LngLat location) {
+    public void setLocation(LonLat location) {
         this.location = location;
-    }
-
-    public LonLat getGeoPoint() {
-        return geoPoint;
-    }
-
-    public void setGeoPoint(LonLat geoPoint) {
-        this.geoPoint = geoPoint;
     }
 
     public String getTitle() {

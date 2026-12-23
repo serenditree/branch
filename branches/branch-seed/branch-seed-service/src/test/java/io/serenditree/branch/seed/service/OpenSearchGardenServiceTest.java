@@ -2,7 +2,7 @@ package io.serenditree.branch.seed.service;
 
 import io.serenditree.branch.seed.model.entities.Garden;
 import io.serenditree.branch.seed.repository.api.GardenRepository;
-import io.serenditree.root.data.geo.model.LngLat;
+import io.serenditree.root.data.geo.model.LonLat;
 import io.serenditree.root.test.extension.LogLevel;
 import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
@@ -113,7 +113,7 @@ class OpenSearchGardenServiceTest {
     private Garden buildNewGarden() {
         final Garden garden = new Garden();
         garden.setTitle("garden");
-        garden.setLocation(new LngLat(16.36, 48.21));
+        garden.setLocation(new LonLat(16.36, 48.21));
 
         return garden;
     }

@@ -9,7 +9,7 @@ import io.serenditree.fence.authorization.service.api.AuthorizationService;
 import io.serenditree.fence.model.FenceRecordAssertion;
 import io.serenditree.fence.model.api.FencePrincipal;
 import io.serenditree.fence.model.enums.FenceActionType;
-import io.serenditree.root.data.geo.model.LngLat;
+import io.serenditree.root.data.geo.model.LonLat;
 import io.serenditree.root.test.extension.LogLevel;
 import io.serenditree.root.test.extension.LogLevelExtension;
 import io.serenditree.root.test.extension.LogLevels;
@@ -102,7 +102,7 @@ class SeedFenceTest {
     @Test
     void createBranchTest() {
         final Seed parent = this.buildSeed(GARDEN_ID);
-        parent.setLocation(new LngLat(16.37, 48.2));
+        parent.setLocation(new LonLat(16.37, 48.2));
         when(this.seedService.retrieveById(SEED_ID)).thenReturn(parent);
         final Seed seed = this.buildNewSeed();
         seed.setParentId(SEED_ID);
@@ -121,7 +121,7 @@ class SeedFenceTest {
     void createInGardenTest() {
         final Garden garden = new Garden();
         garden.setId(GARDEN_ID);
-        garden.setLocation(new LngLat(16.37, 48.2));
+        garden.setLocation(new LonLat(16.37, 48.2));
         when(this.gardenService.retrieveById(GARDEN_ID)).thenReturn(garden);
         final Seed seed = this.buildNewSeed();
         seed.setGardenId(GARDEN_ID);
@@ -233,7 +233,7 @@ class SeedFenceTest {
     private Seed buildNewSeed() {
         final Seed seed = new Seed();
         seed.setTitle("seed");
-        seed.setLocation(new LngLat(16.36, 48.21));
+        seed.setLocation(new LonLat(16.36, 48.21));
 
         return seed;
     }

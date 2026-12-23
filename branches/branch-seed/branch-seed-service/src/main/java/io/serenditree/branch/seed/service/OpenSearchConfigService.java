@@ -149,15 +149,7 @@ public class OpenSearchConfigService implements ConfigService {
             .properties(AbstractSeed.FIELD_ID, p -> p.keyword(keyword -> keyword.index(true)))
             .properties(AbstractSeed.FIELD_CREATED, p -> p.date(date -> date.format(DATE_FORMAT).index(true)))
             .properties(AbstractSeed.FIELD_MODIFIED, p -> p.date(date -> date.format(DATE_FORMAT)))
-            .properties(
-                AbstractSeed.FIELD_LOCATION,
-                p -> p.nested(
-                    nested -> nested
-                        .properties("lat", np -> np.double_(d -> d))
-                        .properties("lng", np -> np.double_(d -> d))
-                )
-            )
-            .properties(AbstractSeed.FIELD_GEO_POINT, p -> p.geoPoint(geoPoint -> geoPoint))
+            .properties(AbstractSeed.FIELD_LOCATION, p -> p.geoPoint(geoPoint -> geoPoint))
             .properties(AbstractSeed.FIELD_PARENT_ID, p -> p.keyword(keyword -> keyword.index(true)))
             .properties(
                 AbstractSeed.FIELD_TAGS,

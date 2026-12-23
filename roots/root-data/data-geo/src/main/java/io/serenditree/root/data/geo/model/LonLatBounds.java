@@ -1,28 +1,33 @@
 package io.serenditree.root.data.geo.model;
 
 import io.serenditree.root.data.generic.model.entities.AbstractEntity;
+import jakarta.json.bind.annotation.JsonbCreator;
 import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbTransient;
 
+/**
+ * Represents a bounding box by its south-western and north-eastern corners.
+ */
+public class LonLatBounds extends AbstractEntity {
 
-public class LngLatBounds extends AbstractEntity {
+    private static final String FIELD_SOUTH_WEST = "southWest";
+    private static final String FIELD_NORTH_EAST = "northEast";
 
-    @JsonbProperty("_sw")
-    private LngLat southWest;
+    private LonLat southWest;
 
-    @JsonbProperty("_ne")
-    private LngLat northEast;
+    private LonLat northEast;
 
-    public LngLatBounds() {
-    }
-
-    public LngLatBounds(LngLat southWest, LngLat northEast) {
+    @JsonbCreator
+    public LonLatBounds(
+        @JsonbProperty(FIELD_SOUTH_WEST) LonLat southWest,
+        @JsonbProperty(FIELD_NORTH_EAST) LonLat northEast
+    ) {
         this.southWest = southWest;
         this.northEast = northEast;
     }
 
     /**
-     * Convenience method for getting the southernmost or top bounding - the latitude of southWest.
+     * Convenience method for getting the southernmost or bottom bounding - the latitude of southWest.
      *
      * @return The latitude of southWest.
      */
@@ -38,11 +43,11 @@ public class LngLatBounds extends AbstractEntity {
      */
     @JsonbTransient
     public Double getWest() {
-        return this.southWest.getLng();
+        return this.southWest.getLon();
     }
 
     /**
-     * Convenience method for getting the northernmost or bottom bounding - the latitude of northEast.
+     * Convenience method for getting the northernmost or top bounding - the latitude of northEast.
      *
      * @return The latitude of northEast.
      */
@@ -58,22 +63,22 @@ public class LngLatBounds extends AbstractEntity {
      */
     @JsonbTransient
     public Double getEast() {
-        return this.northEast.getLng();
+        return this.northEast.getLon();
     }
 
-    public LngLat getSouthWest() {
+    public LonLat getSouthWest() {
         return southWest;
     }
 
-    public void setSouthWest(LngLat southWest) {
+    public void setSouthWest(LonLat southWest) {
         this.southWest = southWest;
     }
 
-    public LngLat getNorthEast() {
+    public LonLat getNorthEast() {
         return northEast;
     }
 
-    public void setNorthEast(LngLat northEast) {
+    public void setNorthEast(LonLat northEast) {
         this.northEast = northEast;
     }
 }

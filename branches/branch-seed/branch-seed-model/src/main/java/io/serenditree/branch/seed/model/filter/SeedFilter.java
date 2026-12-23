@@ -2,19 +2,19 @@ package io.serenditree.branch.seed.model.filter;
 
 import io.serenditree.branch.seed.model.entities.Seed;
 import io.serenditree.branch.seed.model.types.SortingType;
-import io.serenditree.root.data.geo.model.LngLatBounds;
+import io.serenditree.root.data.geo.model.LonLatBounds;
 
 public class SeedFilter extends Seed {
-    private LngLatBounds bounds = null;
+    private LonLatBounds bounds = null;
     private SortingType sort = null;
     private int skip = 0;
     private int limit = 10;
 
-    public LngLatBounds getBounds() {
+    public LonLatBounds getBounds() {
         return bounds;
     }
 
-    public void setBounds(LngLatBounds bounds) {
+    public void setBounds(LonLatBounds bounds) {
         this.bounds = bounds;
     }
 

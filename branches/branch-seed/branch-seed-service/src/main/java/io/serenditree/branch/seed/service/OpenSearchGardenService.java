@@ -113,8 +113,7 @@ public class OpenSearchGardenService implements GardenService {
     public FenceResponse delete(String id) {
         try {
             final Garden garden = this.gardenRepository.retrieveById(id);
-            // A garden that is gone already leaves nothing to restore, but its fence records are still deleted.
-            if (this.gardenRepository.deleteById(id) && garden != null) {
+            if (garden != null && this.gardenRepository.deleteById(id)) {
                 FenceRecordCompensation.onRollback(
                     this.transactionRegistry,
                     "Deletion of garden " + id,

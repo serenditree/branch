@@ -7,7 +7,7 @@ serenditree:
     policies:
       enabled: false
     cleanup:
-      enabled: false
+      enabled: true
     error: "Unhandled error during authentication and authorization."
   root:
     user:

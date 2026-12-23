@@ -1,4 +1,4 @@
-package io.serenditree.fence.extras.scheduler;
+package io.serenditree.fence.extras.janitor;
 
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.logging.Log;
@@ -19,12 +19,12 @@ import jakarta.ws.rs.core.Response;
 @Logged
 @CacheControlConfig(noCache = true)
 @IfBuildProperty(name = "serenditree.fence.cleanup.enabled", stringValue = "true")
-public class FenceScheduler extends AbstractFenceEndpoint {
+public class FenceJanitor extends AbstractFenceEndpoint {
 
     private final AuthorizationRepository authorizationRepository;
 
     @Inject
-    public FenceScheduler(AuthorizationRepository authorizationRepository) {
+    public FenceJanitor(AuthorizationRepository authorizationRepository) {
         this.authorizationRepository = authorizationRepository;
     }
 
@@ -43,6 +43,6 @@ public class FenceScheduler extends AbstractFenceEndpoint {
 
     @PostConstruct
     void postConstruct() {
-        Log.infov("Started {0}", FenceScheduler.class.getSimpleName());
+        Log.infov("Started {0}", FenceJanitor.class.getSimpleName());
     }
 }

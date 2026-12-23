@@ -13,6 +13,6 @@
   <packaging>pom</packaging>
 
   <modules>
-    <module>fence-extras-scheduler</module>
+    <module>fence-extras-janitor</module>
   </modules>
 </project>

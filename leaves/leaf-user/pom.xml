@@ -30,7 +30,7 @@
     </dependency>
     <dependency>
       <groupId>io.serenditree</groupId>
-      <artifactId>fence-extras-scheduler</artifactId>
+      <artifactId>fence-extras-janitor</artifactId>
       <version>1.0.0</version>
     </dependency>
     <dependency>

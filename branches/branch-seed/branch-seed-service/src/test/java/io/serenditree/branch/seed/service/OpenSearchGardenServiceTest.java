@@ -99,10 +99,10 @@ class OpenSearchGardenServiceTest {
     @Test
     void deleteMissingTest() throws IOException {
         when(this.gardenRepository.retrieveById(GARDEN_ID)).thenReturn(null);
-        when(this.gardenRepository.deleteById(GARDEN_ID)).thenReturn(false);
 
-        // Its fence records are deleted nevertheless, and there is nothing to restore.
+        // Its fence records are deleted nevertheless, and there is nothing to delete or restore.
         assertEquals(GARDEN_ID, this.gardenService.delete(GARDEN_ID).getId());
+        verify(this.gardenRepository, never()).deleteById(any());
         verifyNoInteractions(this.transactionRegistry);
     }
 

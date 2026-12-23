@@ -59,7 +59,7 @@
     <version.apache.commons.io>2.22.0</version.apache.commons.io>
     <version.apache.commons.lang>3.22.0</version.apache.commons.lang>
     <version.bouncycastle>1.87</version.bouncycastle>
-    <version.owasp>20261110.1</version.owasp>
+    <version.owasp>20261223.1</version.owasp>
 
     <version.awaitility>4.4.1</version.awaitility>
     <version.bytebuddy>1.17.7</version.bytebuddy>

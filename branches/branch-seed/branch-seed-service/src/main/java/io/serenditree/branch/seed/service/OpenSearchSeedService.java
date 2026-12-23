@@ -62,7 +62,7 @@ public class OpenSearchSeedService implements SeedService {
     @Transactional(Transactional.TxType.MANDATORY)
     public Seed create(Seed seed) {
         seed.prePersist();
-        final boolean withPolls = seed.getPolls() != null && !seed.getPolls().isEmpty();
+        final boolean hasPolls = seed.getPolls() != null && !seed.getPolls().isEmpty();
 
         try {
             this.seedRepository.persist(seed);
@@ -73,10 +73,10 @@ public class OpenSearchSeedService implements SeedService {
         FenceRecordCompensation.onRollback(
             this.transactionRegistry,
             "Creation of seed " + seed.getId(),
-            () -> this.discard(seed.getId(), withPolls)
+            () -> this.discard(seed.getId(), hasPolls)
         );
 
-        if (withPolls) {
+        if (hasPolls) {
             seed.setPolls(this.createPolls(seed));
         }
         this.onCreation.fire(seed);
@@ -234,9 +234,9 @@ public class OpenSearchSeedService implements SeedService {
         }
     }
 
-    private void discard(final String id, final boolean withPolls) throws IOException {
+    private void discard(final String id, final boolean hasPolls) throws IOException {
         this.seedRepository.deleteById(id);
-        if (withPolls) {
+        if (hasPolls) {
             this.onDeletion.fire(id);
         }
     }

@@ -115,10 +115,10 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
             }
         }
 
-        // TODO OpenSearch >= 3.8 (Lucene 10.5 sort skipping) fails on filtered nested sorts with an
-        // unsupported_operation_exception once the hits exceed the total-hits threshold. Tracking all hits disables it.
+        // TODO track https://github.com/opensearch-project/OpenSearch/issues/23639
         final boolean trackTotalHits = filter.getSort() == SortingType.BY_WATER ||
                                        filter.getSort() == SortingType.BY_NUBITS;
+
         final Query finalQuery = query;
         SearchRequest searchRequest = SearchRequest.of(
             search -> search
@@ -255,8 +255,8 @@ public abstract class OpenSearchAbstractSeedRepository<T extends AbstractSeed> i
     }
 
     /**
-     * Removes the last water entry with the value and date of the given one. Entries carry nothing else, so whichever
-     * matching entry is removed, what remains is the water as it would be without the given one.
+     * Removes the last nutrition entry with the value and date of the given one. Entries carry nothing else, so
+     * whichever matching entry is removed, what remains is the water as it would be without the given one.
      *
      * @param id        ID of the entity.
      * @param nutrition Entry returned by {@link #water(String)} or {@link #prune(String)}.

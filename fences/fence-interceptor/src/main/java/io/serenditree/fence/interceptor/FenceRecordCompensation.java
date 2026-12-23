@@ -16,9 +16,9 @@ import java.io.IOException;
 public final class FenceRecordCompensation implements Synchronization {
 
     private final String description;
-    private final Action action;
+    private final FenceRecordCompensationAction action;
 
-    private FenceRecordCompensation(final String description, final Action action) {
+    private FenceRecordCompensation(final String description, final FenceRecordCompensationAction action) {
         this.description = description;
         this.action = action;
     }
@@ -38,14 +38,14 @@ public final class FenceRecordCompensation implements Synchronization {
     public static void onRollback(
         final TransactionSynchronizationRegistry registry,
         final String description,
-        final Action action
+        final FenceRecordCompensationAction action
     ) {
         registry.registerInterposedSynchronization(new FenceRecordCompensation(description, action));
     }
 
     @Override
     public void beforeCompletion() {
-        // The outcome is not known yet.
+        Log.debugv("{0} activated for: {1}", FenceRecordCompensation.class.getSimpleName(), this.description);
     }
 
     @Override
@@ -57,6 +57,12 @@ public final class FenceRecordCompensation implements Synchronization {
             } catch (IOException | RuntimeException e) {
                 Log.errorv(e, "Could not undo: {0}", this.description);
             }
+        } else {
+            Log.debugv(
+                "{0} did not interact with: {1}",
+                FenceRecordCompensation.class.getSimpleName(),
+                this.description
+            );
         }
     }
 
@@ -68,7 +74,7 @@ public final class FenceRecordCompensation implements Synchronization {
      * An action that undoes a write.
      */
     @FunctionalInterface
-    public interface Action {
+    public interface FenceRecordCompensationAction {
         void run() throws IOException;
     }
 }

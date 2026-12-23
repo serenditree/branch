@@ -31,7 +31,7 @@ class FenceRecordCompensationTest {
     @Mock
     TransactionSynchronizationRegistry transactionRegistry;
     @Mock
-    FenceRecordCompensation.Action action;
+    FenceRecordCompensation.FenceRecordCompensationAction action;
 
     @Test
     @LogLevel(LogLevels.OFF)

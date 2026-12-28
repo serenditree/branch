@@ -324,6 +324,9 @@
             </includes>
             <systemPropertyVariables>
               <serenditree.context>integration-test</serenditree.context>
+              <serenditree.fence.config.source>
+                ${maven.multiModuleProjectDirectory}/leaves/leaf-user/src/main/resources/application.yml
+              </serenditree.fence.config.source>
               <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
               <maven.home>${maven.home}</maven.home>
             </systemPropertyVariables>

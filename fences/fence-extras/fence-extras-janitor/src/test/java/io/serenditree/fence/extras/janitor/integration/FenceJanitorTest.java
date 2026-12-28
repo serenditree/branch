@@ -23,7 +23,7 @@ class FenceJanitorTest {
         try {
             return Boolean.parseBoolean(
                 new YamlConfigSource(
-                    Path.of("../../../leaves/leaf-user/src/main/resources/application.yml")
+                    Path.of(System.getProperty("serenditree.fence.config.source"))
                         .toUri()
                         .toURL()
                 ).getValue("serenditree.fence.cleanup.enabled")

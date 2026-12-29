@@ -14,7 +14,6 @@ import io.serenditree.root.rest.transfer.ApiDescription;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
-import org.apache.commons.lang3.tuple.Pair;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.Collection;
@@ -77,17 +76,6 @@ public abstract class AbstractFenceEndpoint {
         return Response
             .serverError()
             .build();
-    }
-
-    @GET
-    @Path("echo")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Open
-    public Response echo(
-        @QueryParam("status") Integer status,
-        @Context HttpHeaders httpHeaders
-    ) {
-        return this.buildEcho(status, httpHeaders);
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -328,26 +316,6 @@ public abstract class AbstractFenceEndpoint {
             .entity(new FenceResponse(entityId))
             .build();
 
-    }
-
-    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    // SUB: DEBUG
-    // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    private Response buildEcho(final int status, final HttpHeaders httpHeaders) {
-        Response.ResponseBuilder responseBuilder = Response.status(status);
-
-        httpHeaders.getRequestHeaders()
-            .entrySet()
-            .stream()
-            .flatMap(entry -> entry
-                .getValue()
-                .stream()
-                .map(value -> Pair.of(entry.getKey(), value))
-            )
-            .forEach(pair -> responseBuilder.header(pair.getKey(), pair.getValue()));
-
-        return responseBuilder.build();
     }
 
     // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

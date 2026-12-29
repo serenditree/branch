@@ -19,6 +19,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -105,6 +106,23 @@ class UserLeafTest {
             .header(FenceHeaders.USERNAME, nullValue())
             .header(FenceHeaders.ID, nullValue())
             .header(HttpHeaders.SET_COOKIE, nullValue());
+    }
+
+    /**
+     * Matrix parameters would bypass the rate limit of the gateway.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"sign-up;x=1", "sign-up;", ";x=1/sign-up"})
+    @Order(2)
+    void signUpMatrixParameters(String path) {
+        given()
+            .urlEncodingEnabled(false)
+            .headers(FENCE_HEADERS)
+            .when()
+            .post(path)
+            .then()
+            .statusCode(Status.BAD_REQUEST.getStatusCode())
+            .body("message", equalTo("Matrix parameters are not supported."));
     }
 
     static Stream<Arguments> signUpHeadersSource() {

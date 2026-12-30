@@ -3,6 +3,7 @@ package io.serenditree.branch.seed.fence;
 import io.quarkus.logging.Log;
 import io.serenditree.branch.seed.model.entities.Garden;
 import io.serenditree.branch.seed.model.entities.Seed;
+import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.service.api.GardenService;
 import io.serenditree.branch.seed.service.api.SeedService;
 import io.serenditree.fence.AbstractFenceDecorator;
@@ -42,7 +43,7 @@ public abstract class SeedFence extends AbstractFenceDecorator implements SeedSe
         this.deriveReferences(seed);
         // Only owners extend their trails, or start trails from their seeds.
         if (seed.getTrailId() != null) {
-            this.assertOwner(seed.getTrailId());
+            this.assertOwner(this.retrieveTrailSeed(seed.getTrailId()).getId());
         }
         if (seed.getParentId() != null && seed.isTrail()) {
             this.assertOwner(seed.getParentId());
@@ -84,13 +85,29 @@ public abstract class SeedFence extends AbstractFenceDecorator implements SeedSe
             seed.setLocation(garden.getLocation());
         }
         if (seed.getTrailId() != null) {
-            // Trails are referenced by their first seed, whose trail ID is its own ID.
-            final Seed first = this.seedService.retrieveById(seed.getTrailId());
-            if (first == null || !first.isTrail() || !seed.getTrailId().equals(first.getTrailId())) {
-                throw ApiExceptionResponse.badRequest("Unknown trail.");
-            }
             seed.setTrail(true);
         }
+    }
+
+    /**
+     * Retrieves a seed that stands for its trail.
+     *
+     * @param trailId ID of the trail.
+     * @return Seed of the trail.
+     */
+    private Seed retrieveTrailSeed(final String trailId) {
+        Seed trailSeed = this.seedService.retrieveById(trailId);
+        if (trailSeed == null) {
+            final SeedFilter filter = new SeedFilter();
+            filter.setTrailId(trailId);
+            filter.setLimit(1);
+            trailSeed = this.seedService.retrieveByFilter(filter).stream().findFirst().orElse(null);
+        }
+        if (trailSeed == null || !trailSeed.isTrail() || !trailId.equals(trailSeed.getTrailId())) {
+            throw ApiExceptionResponse.badRequest("Unknown trail.");
+        }
+
+        return trailSeed;
     }
 
     /**

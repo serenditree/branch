@@ -3,6 +3,7 @@ package io.serenditree.branch.seed.fence;
 import io.serenditree.branch.poll.model.entities.Poll;
 import io.serenditree.branch.seed.model.entities.Garden;
 import io.serenditree.branch.seed.model.entities.Seed;
+import io.serenditree.branch.seed.model.filter.SeedFilter;
 import io.serenditree.branch.seed.service.api.GardenService;
 import io.serenditree.branch.seed.service.api.SeedService;
 import io.serenditree.fence.authorization.service.api.AuthorizationService;
@@ -158,6 +159,34 @@ class SeedFenceTest {
     }
 
     @Test
+    void createOnTrailWithoutFirstSeedTest() {
+        this.mockTrailWithoutFirstSeed();
+        final Seed seed = this.buildNewSeed();
+        seed.setTrailId(SEED_ID);
+
+        this.seedFence.create(seed);
+
+        assertTrue(seed.isTrail());
+        assertEquals(SEED_ID, seed.getTrailId());
+        this.assertOwnerChecked("second");
+        final ArgumentCaptor<SeedFilter> filter = ArgumentCaptor.forClass(SeedFilter.class);
+        verify(this.seedService).retrieveByFilter(filter.capture());
+        assertEquals(SEED_ID, filter.getValue().getTrailId());
+        verify(this.seedService).create(seed);
+    }
+
+    @Test
+    void createOnForeignTrailWithoutFirstSeedTest() {
+        this.mockTrailWithoutFirstSeed();
+        doThrow(new ForbiddenException("Assertion failed.")).when(this.authorizationService).assertThat(any());
+        final Seed seed = this.buildNewSeed();
+        seed.setTrailId(SEED_ID);
+
+        assertThrows(ForbiddenException.class, () -> this.seedFence.create(seed));
+        verify(this.seedService, never()).create(any());
+    }
+
+    @Test
     void createTrailBranchTest() {
         final Seed parent = this.buildSeed(null);
         parent.setId("parent");
@@ -252,6 +281,15 @@ class SeedFenceTest {
         first.setTrailId(SEED_ID);
 
         return first;
+    }
+
+    private void mockTrailWithoutFirstSeed() {
+        final Seed second = new Seed();
+        second.setId("second");
+        second.setTrail(true);
+        second.setTrailId(SEED_ID);
+        when(this.seedService.retrieveById(SEED_ID)).thenReturn(null);
+        when(this.seedService.retrieveByFilter(any())).thenReturn(List.of(second));
     }
 
     private void assertOwnerChecked(final String... entityIds) {

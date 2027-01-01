@@ -44,6 +44,10 @@ quarkus:
         level: ${serenditree.log.level}
   otel:
     enabled: true
+    logs:
+      enabled: false
+    metrics:
+      enabled: false
     exporter:
       otlp:
         traces:
